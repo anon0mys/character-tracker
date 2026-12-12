@@ -219,7 +219,12 @@ interface IItemType {
 }
 
 type HoldingStatus =
-  "equipped" | "carried" | "stored" | "sold" | "lost" | "destroyed";
+  | "equipped"
+  | "carried"
+  | "stored"
+  | "sold"
+  | "lost"
+  | "destroyed";
 
 type HolderType = "Character" | "Npc" | "Location" | "Holding";
 
@@ -461,6 +466,15 @@ interface IJournalBacklink {
   excerpt: string | null;
 }
 
+/** A passage marked important in a journal entry ("Things to remember"). */
+interface IJournalImportant {
+  entry_id: number;
+  number: number;
+  title: string | null;
+  played_on: string;
+  text: string;
+}
+
 /** A member's part in a campaign; admins and DMs run it. */
 type GameRole = "player" | "admin" | "dm";
 
@@ -573,6 +587,7 @@ export type {
   IRichNode,
   IJournalEntry,
   IJournalBacklink,
+  IJournalImportant,
   GameRole,
   IGameMember,
   IGameInvite,

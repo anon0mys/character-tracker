@@ -23,6 +23,7 @@ import {
   PageImportDialog,
   RichPreview,
   SearchSnippet,
+  ThingsToRemember,
   useJournalPresence,
 } from "../Components/Journal";
 import {
@@ -558,6 +559,7 @@ const Campaign = () => {
               </span>
             </button>
           ))}
+          {!needle && <ThingsToRemember gameId={game.id!} token={token} />}
           {visible.map((entry) => (
             <EntryCard
               key={entry.id}

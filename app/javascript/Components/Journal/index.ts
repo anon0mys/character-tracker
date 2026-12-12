@@ -3,6 +3,7 @@ import MentionedInJournal from "./MentionedInJournal";
 import PageImportDialog from "./PageImportDialog";
 import RichPreview from "./RichPreview";
 import SearchSnippet from "./SearchSnippet";
+import ThingsToRemember from "./ThingsToRemember";
 import useJournalSync from "./useJournalSync";
 import {
   useJournalPresence,
@@ -15,6 +16,7 @@ export {
   PageImportDialog,
   RichPreview,
   SearchSnippet,
+  ThingsToRemember,
   useJournalSync,
   useJournalPresence,
   useJournalPresencePing,
