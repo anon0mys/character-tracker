@@ -1,3 +1,4 @@
+import EntryPhotos from "./EntryPhotos";
 import JournalEditor from "./JournalEditor";
 import MentionedInJournal from "./MentionedInJournal";
 import PageImportDialog from "./PageImportDialog";
@@ -11,6 +12,7 @@ import {
 } from "./useJournalPresence";
 
 export {
+  EntryPhotos,
   JournalEditor,
   MentionedInJournal,
   PageImportDialog,

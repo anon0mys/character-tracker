@@ -8,6 +8,7 @@ import { useGame } from "../Contexts";
 import { useError } from "../Errors";
 import { initials } from "../Components/Shell";
 import {
+  EntryPhotos,
   JournalEditor,
   useJournalPresencePing,
   useJournalSync,
@@ -167,7 +168,6 @@ const JournalEntry = () => {
   const people = links.filter(isPerson);
   const things = links.filter((l) => !isPerson(l));
 
-
   return (
     <div className="flex flex-col gap-4 p-[14px] pb-28 lg:px-9 lg:py-[26px]">
       <div className="flex items-center gap-2 text-[13px]">
@@ -301,6 +301,13 @@ const JournalEntry = () => {
               />
             </div>
           )}
+          <EntryPhotos
+            gameId={gameId}
+            entryId={entry.id}
+            photos={entry.photos ?? []}
+            token={token}
+            onChange={(photos) => setEntry({ ...entry, photos })}
+          />
           {entry.previous && (
             <button
               type="button"
