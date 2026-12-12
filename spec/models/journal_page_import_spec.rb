@@ -68,6 +68,16 @@ RSpec.describe JournalPageImport do
       expect(record.confirm!.map { |entry| entry.photos.pluck(:page_number) }).to eq([[1, 2], [1, 2]])
     end
 
+    it "keeps same-day entries apart, in the order they were read" do
+      titles = %w[Arrival Market Tavern Ambush Aftermath]
+      record = import(entries: titles.map { |title| draft("2022-08-06", title) })
+
+      created = record.confirm!
+
+      expect(created.map(&:title)).to eq(titles)
+      expect(created.map(&:played_on).uniq).to eq([Date.new(2022, 8, 6)])
+    end
+
     it "needs a date on every draft" do
       record = import(entries: [draft(nil, "Missed Session")])
 

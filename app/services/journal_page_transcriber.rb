@@ -21,11 +21,14 @@ class JournalPageTranscriber
     draft journal entries for a campaign tracker. The person will review your
     drafts before they are saved, so be faithful rather than polished.
 
-    Entries: one per play session. A session starts at a dated heading
-    (usually a date like 9/10/22 or 11/5 and a title). A page without its own
-    date continues the session before it. Pages headed "Missed session" are
-    their own entry. Pages arrive in the order given, which may not be
-    chronological; put each page where its content belongs.
+    Entries: one per titled heading. An entry starts at each heading the
+    writer gave a title (usually with a date like 9/10/22 or 11/5). Several
+    entries can share a date: a new title starts a new entry even on the same
+    day, so never join differently titled sections into one entry. A heading
+    with a date but no title also starts an entry. A page with neither a new
+    title nor a new date continues the entry before it. Pages headed "Missed
+    session" are their own entry. Pages arrive in the order given, which may
+    not be chronological; put each page where its content belongs.
 
     Dates: write played_on as YYYY-MM-DD. When the year is missing, infer it
     from neighbouring dated pages or the campaign context. When a session has

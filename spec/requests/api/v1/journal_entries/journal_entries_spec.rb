@@ -49,7 +49,7 @@ describe "/api/v1/games/:game_id/journal_entries" do
 
       expect(response).to have_http_status(:created)
       expect(response.parsed_body["data"]).to include("number" => 31, "title" => "The vault",
-        "played_on" => Date.current.iso8601, "previous" => include("number" => 30))
+        "played_on" => Date.current.iso8601, "previous" => include("number" => 30), "next" => nil)
     end
   end
 
@@ -62,6 +62,18 @@ describe "/api/v1/games/:game_id/journal_entries" do
       get api_v1_game_journal_entry_path(game, entry), headers: @auth_headers
 
       expect(response.parsed_body["data"]["mentions"]).to eq([{ "type" => "Item", "id" => wand.id, "label" => "Wand of Wonder" }])
+    end
+
+    it "includes the previous and next entries" do
+      first = create(:journal_entry, game:, number: 1)
+      middle = create(:journal_entry, game:, number: 2)
+      last = create(:journal_entry, game:, number: 3)
+
+      get api_v1_game_journal_entry_path(game, middle), headers: @auth_headers
+
+      data = response.parsed_body["data"]
+      expect(data["previous"]).to include("id" => first.id, "number" => 1)
+      expect(data["next"]).to include("id" => last.id, "number" => 3)
     end
   end
 

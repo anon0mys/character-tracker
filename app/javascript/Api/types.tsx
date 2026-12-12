@@ -510,6 +510,7 @@ interface IJournalEntry {
     IJournalEntry,
     "id" | "number" | "title" | "played_on"
   > | null;
+  next?: Pick<IJournalEntry, "id" | "number" | "title" | "played_on"> | null;
 }
 
 /** A photo on a journal entry; the image is at

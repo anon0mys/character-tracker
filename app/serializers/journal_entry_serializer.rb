@@ -1,5 +1,6 @@
 # A journal entry. The list view previews its first block (TipTap JSON, so
-# chips survive); the detail view adds its links, photos and the previous entry.
+# chips survive); the detail view adds its links, photos and the previous and next
+# entries.
 class JournalEntrySerializer < Blueprinter::Base
   identifier :id
 
@@ -20,12 +21,15 @@ class JournalEntrySerializer < Blueprinter::Base
     field(:snippet) { |entry| entry.attributes["snippet"] }
   end
 
+  # Photo references (not the images) for the client.
+  def self.photos(list)
+    list.map { |photo| { id: photo.id, page_number: photo.page_number } }
+  end
+
   view :detail do
     # The notebook pages it was imported from; the images are served by
     # JournalEntryPhotosController.
-    field(:photos) do |entry|
-      entry.photos.select(:id, :position, :page_number).map { |photo| { id: photo.id, page_number: photo.page_number } }
-    end
+    field(:photos) { |entry| photos(entry.photos.select(:id, :position, :page_number)) }
     field(:mentions) do |entry|
       entry.journal_mentions.map do |mention|
         { type: mention.mentionable_type, id: mention.mentionable_id, label: mention.label }
@@ -34,6 +38,10 @@ class JournalEntrySerializer < Blueprinter::Base
     field(:previous) do |entry|
       previous = entry.game.journal_entries.where("number < ?", entry.number).order(number: :desc).first
       previous && { id: previous.id, number: previous.number, title: previous.title, played_on: previous.played_on }
+    end
+    field(:next) do |entry|
+      later = entry.game.journal_entries.where("number > ?", entry.number).order(:number).first
+      later && { id: later.id, number: later.number, title: later.title, played_on: later.played_on }
     end
   end
 end

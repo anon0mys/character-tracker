@@ -60,7 +60,9 @@ class JournalPageImport < ApplicationRecord
   def confirm!
     raise NotReady, "This import isn't ready to add yet" unless ready?
 
-    drafts = entries.map { |entry| draft_for(entry) }.sort_by { |draft| draft[:played_on] }
+    # Same-day entries keep the order they were read in (sort_by isn't stable).
+    drafts = entries.map { |entry| draft_for(entry) }.each_with_index
+                    .sort_by { |draft, index| [draft[:played_on], index] }.map(&:first)
     transaction do
       created = write_entries(drafts)
       keep_photos(drafts.zip(created))
