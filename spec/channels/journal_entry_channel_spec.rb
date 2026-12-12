@@ -64,4 +64,12 @@ RSpec.describe JournalEntryChannel do
     expect(entry.reload.slice(:ydoc_state, :compacted_through)).to eq("ydoc_state" => "S", "compacted_through" => 2)
     expect(entry.pending_updates).to be_empty
   end
+
+  it "drops edits and snapshots sent to an entry deleted while open" do
+    subscribe(entry_id: entry.id)
+    entry.destroy!
+
+    expect { perform :update, update: encode.call("u"), from: "tab-1" }.not_to have_broadcasted_to(entry)
+    expect { perform :snapshot, state: encode.call("S"), body: {}, through_seq: 1 }.not_to raise_error
+  end
 end

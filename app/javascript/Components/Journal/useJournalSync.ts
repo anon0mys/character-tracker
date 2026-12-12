@@ -19,18 +19,31 @@ interface SyncedDoc {
   awareness: Awareness;
 }
 
+/** The entry was deleted while open; mergedInto is where its text went. */
+interface Gone {
+  mergedInto: number | null;
+}
+
 /**
  * Binds a fresh Y.Doc to JournalEntryChannel and returns it once the server's
  * state has been applied. The server logs every update with a per-entry seq;
  * this client posts a snapshot 2s after it edits, covering every seq up to its
  * contiguous watermark, so the server can drop those log rows.
+ *
+ * When the server replaces the whole document (a merge) it sends "reset": this
+ * drops the doc without snapshotting it and joins again with a fresh one. When
+ * the entry is deleted it sends "gone", returned as `gone`.
  */
 const useJournalSync = (entryId: number, token: string | null) => {
   const [synced, setSynced] = useState<SyncedDoc | null>(null);
   const [status, setStatus] = useState<SyncStatus>("connecting");
+  const [gone, setGone] = useState<Gone | null>(null);
+  /** Bumped by a "reset" to rebuild the doc from the server's new state. */
+  const [generation, setGeneration] = useState(0);
 
   useEffect(() => {
     if (!token) return;
+    setGone(null);
     const doc = new Y.Doc();
     const awareness = new Awareness(doc);
     const clientId = `${doc.clientID}-${Math.random().toString(36).slice(2)}`;
@@ -38,6 +51,8 @@ const useJournalSync = (entryId: number, token: string | null) => {
     const knownPeers = new Set<string>();
     let watermark = 0;
     let snapshotTimer: ReturnType<typeof setTimeout> | undefined;
+    /** The server's copy replaced or deleted this doc: never snapshot it. */
+    let discarded = false;
 
     const markSeen = (seq: number) => {
       seen.add(seq);
@@ -75,6 +90,13 @@ const useJournalSync = (entryId: number, token: string | null) => {
                 subscription.unsubscribe();
                 subscription = join();
               }
+            } else if (msg.type === "reset") {
+              discarded = true;
+              setGeneration((g) => g + 1);
+            } else if (msg.type === "gone") {
+              discarded = true;
+              clearTimeout(snapshotTimer);
+              setGone({ mergedInto: msg.merged_into ?? null });
             } else if (msg.type === "awareness" && msg.from !== clientId) {
               applyAwarenessUpdate(awareness, fromBase64(msg.update), REMOTE);
               if (!knownPeers.has(msg.from)) {
@@ -104,7 +126,7 @@ const useJournalSync = (entryId: number, token: string | null) => {
     };
 
     const onDocUpdate = (update: Uint8Array, origin: unknown) => {
-      if (origin === REMOTE) return;
+      if (origin === REMOTE || discarded) return;
       subscription.perform("update", {
         update: toBase64(update),
         from: clientId,
@@ -117,7 +139,7 @@ const useJournalSync = (entryId: number, token: string | null) => {
       if (origin !== REMOTE) sendAwareness();
     };
 
-    const flushOnHide = () => snapshotTimer && snapshotNow();
+    const flushOnHide = () => snapshotTimer && !discarded && snapshotNow();
 
     doc.on("update", onDocUpdate);
     awareness.on("update", onAwarenessUpdate);
@@ -125,7 +147,8 @@ const useJournalSync = (entryId: number, token: string | null) => {
 
     return () => {
       window.removeEventListener("pagehide", flushOnHide);
-      if (snapshotTimer) snapshotNow();
+      if (snapshotTimer && !discarded) snapshotNow();
+      clearTimeout(snapshotTimer);
       removeAwarenessStates(awareness, [doc.clientID], "local");
       doc.off("update", onDocUpdate);
       awareness.off("update", onAwarenessUpdate);
@@ -135,10 +158,10 @@ const useJournalSync = (entryId: number, token: string | null) => {
       awareness.destroy();
       doc.destroy();
     };
-  }, [entryId, token]);
+  }, [entryId, token, generation]);
 
-  return { synced, status };
+  return { synced, status, gone };
 };
 
 export default useJournalSync;
-export type { SyncStatus, SyncedDoc };
+export type { Gone, SyncStatus, SyncedDoc };

@@ -32,8 +32,18 @@ module Api
       end
 
       def destroy
-        find_entry.destroy!
+        entry = find_entry
+        entry.destroy!
+        JournalEntryChannel.announce_gone(entry)
         render json: {}, status: :accepted
+      end
+
+      # ids[] = two or more entries; they become the earliest one (JournalEntryMerge).
+      def merge
+        entry = JournalEntryMerge.call(@game, params[:ids])
+        render json: JournalEntrySerializer.render(entry, view: :detail, root: :data)
+      rescue JournalEntryMerge::Invalid => e
+        render json: { errors: [e.message] }, status: :unprocessable_entity
       end
 
       private
