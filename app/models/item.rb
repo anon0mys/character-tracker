@@ -12,7 +12,8 @@ class Item < ApplicationRecord
   SOURCE_KINDS = "Wondrous item|Wondrous Item|Weapon|Armor|Ring|Rod|Staff|Wand|Potion|Scroll|Ammunition|Shield".freeze
   SOURCE_PATTERN = /\ASource: (.+?) (?:#{SOURCE_KINDS})\b/
 
-  enum item_type: combine_to_hash(ITEM_TYPES)
+  # Prefixed: a bare `gem` scope would shadow Kernel#gem on the class.
+  enum item_type: combine_to_hash(ITEM_TYPES), _prefix: true
 
   validates :name, presence: true, uniqueness: { case_sensitive: false }
   has_many :holdings, dependent: :restrict_with_error
