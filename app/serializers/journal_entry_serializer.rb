@@ -1,5 +1,5 @@
 # A journal entry. The list view previews its first block (TipTap JSON, so
-# chips survive); the detail view adds its links and the previous entry.
+# chips survive); the detail view adds its links and the previous and next entries.
 class JournalEntrySerializer < Blueprinter::Base
   identifier :id
 
@@ -29,6 +29,10 @@ class JournalEntrySerializer < Blueprinter::Base
     field(:previous) do |entry|
       previous = entry.game.journal_entries.where("number < ?", entry.number).order(number: :desc).first
       previous && { id: previous.id, number: previous.number, title: previous.title, played_on: previous.played_on }
+    end
+    field(:next) do |entry|
+      later = entry.game.journal_entries.where("number > ?", entry.number).order(:number).first
+      later && { id: later.id, number: later.number, title: later.title, played_on: later.played_on }
     end
   end
 end

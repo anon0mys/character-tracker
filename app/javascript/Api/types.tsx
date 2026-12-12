@@ -455,6 +455,7 @@ interface IJournalEntry {
     IJournalEntry,
     "id" | "number" | "title" | "played_on"
   > | null;
+  next?: Pick<IJournalEntry, "id" | "number" | "title" | "played_on"> | null;
 }
 
 interface IJournalBacklink {
