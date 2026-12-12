@@ -50,6 +50,34 @@ RSpec.describe JournalAssist do
     expect(prompt).to include("non-player characters", "Ba'al, #{inn.name}", "Met a dwarf cleric", "Earlier that night")
   end
 
+  describe "lore" do
+    it "takes a whole entry, offers the campaign's lore categories, and matches lore it can already see" do
+      create(:lore_entry, name: "Asmodeus", category: "The Nine Hells")
+      create(:lore_entry, game:, name: "The Ashen Order", category: "Factions", slug: nil)
+      create(:lore_entry, game: create(:game), name: "Someone Else's Secret", category: "Secrets", slug: nil)
+      long_entry = "The Ashen Order guards the vault. " * 400
+
+      records, params = assist("lore", [
+                                 { name: "asmodeus", written_as: "Asmodeus", description: "Lord of Hell.",
+                                   category: "The Nine Hells", summary: "", aliases: "" },
+                                 { name: "The Sunken Vault", written_as: "the vault", description: "- Lies under the lake.",
+                                   category: "Places", summary: "A drowned vault.", aliases: "the vault" },
+                               ], text: long_entry)
+
+      prompt = params[:messages].first[:content]
+      expect(prompt).to include("setting lore", "The Ashen Order")
+      expect(prompt).to include("lore categories: The Nine Hells, Factions")
+      expect(prompt).not_to include("Someone Else's Secret")
+      expect(records.first["existing"]).to include("name" => "Asmodeus")
+      expect(records.second["existing"]).to be_nil
+    end
+
+    it "still caps how much text it reads" do
+      expect { assist("lore", [], text: "x" * (described_class::LORE_TEXT_LIMIT + 1)) }
+        .to raise_error(described_class::Error, /a lot of text/)
+    end
+  end
+
   it "matches items to the Compendium and holders to the campaign" do
     dagger = create(:item, name: "Dagger")
     npc = create(:npc, game:, name: "Mira", location: nil)

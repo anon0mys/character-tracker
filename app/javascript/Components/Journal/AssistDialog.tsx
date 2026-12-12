@@ -1,5 +1,12 @@
 import React, { useEffect, useState } from "react";
-import { Loader2, MapPin, Package, Sparkles, UserRound } from "lucide-react";
+import {
+  Loader2,
+  MapPin,
+  Package,
+  ScrollText,
+  Sparkles,
+  UserRound,
+} from "lucide-react";
 import {
   AssistKind,
   Client,
@@ -68,6 +75,13 @@ const KINDS: {
     noun: ["place", "places"],
     Icon: MapPin,
   },
+  {
+    kind: "lore",
+    label: "Add as lore",
+    hint: "History, factions, gods and legends, as homebrew lore",
+    noun: ["lore entry", "lore entries"],
+    Icon: ScrollText,
+  },
 ];
 
 const kindInfo = (kind: AssistKind) => KINDS.find((k) => k.kind === kind)!;
@@ -104,6 +118,14 @@ const payloadFor = (kind: AssistKind, row: Row) => {
       quantity: row.quantity ?? 1,
       holder_type: row.held_by?.type,
       holder_id: row.held_by?.id,
+    };
+  if (kind === "lore")
+    return {
+      ...base,
+      existing_id: existingId,
+      category: row.category?.trim() || null,
+      summary: row.summary ?? "",
+      aliases: row.aliases ?? "",
     };
   if (kind === "npcs")
     return {
@@ -380,6 +402,39 @@ const AssistDialog = ({
           </div>
         </>
       );
+    if (kind === "lore")
+      return (
+        <div className="grid gap-2">
+          <Field label="Category" htmlFor={id("category")}>
+            <Input
+              id={id("category")}
+              className="min-h-11"
+              list="assist-lore-categories"
+              placeholder="e.g. Factions, History"
+              value={row.category ?? ""}
+              onChange={(e) => update(i, { category: e.target.value })}
+            />
+          </Field>
+          <Field label="Summary" htmlFor={id("summary")}>
+            <Input
+              id={id("summary")}
+              className="min-h-11"
+              placeholder="One line: what is it?"
+              value={row.summary ?? ""}
+              onChange={(e) => update(i, { summary: e.target.value })}
+            />
+          </Field>
+          <Field label="Other names" htmlFor={id("aliases")}>
+            <Input
+              id={id("aliases")}
+              className="min-h-11"
+              placeholder="Comma-separated, optional"
+              value={row.aliases ?? ""}
+              onChange={(e) => update(i, { aliases: e.target.value })}
+            />
+          </Field>
+        </div>
+      );
     if (kind === "npcs")
       return (
         <div className="grid grid-cols-2 gap-2">
@@ -445,6 +500,10 @@ const AssistDialog = ({
       return row.useExisting
         ? `${row.existing.name} is in the Compendium; a copy goes in the campaign.`
         : "Makes a new homebrew item instead.";
+    if (kind === "lore")
+      return row.useExisting
+        ? `${row.existing.name} is already in the lore; it just gets linked.`
+        : "Writes a second lore entry with this name.";
     return row.useExisting
       ? `${row.existing.name} is already in the campaign; it just gets linked.`
       : `Makes a second ${info?.noun[0]} with this name.`;
@@ -505,6 +564,13 @@ const AssistDialog = ({
 
         {(step.name === "review" || step.name === "saving") && (
           <>
+            {kind === "lore" && (
+              <datalist id="assist-lore-categories">
+                {(options.lore_categories ?? []).map((c) => (
+                  <option key={c} value={c} />
+                ))}
+              </datalist>
+            )}
             {rows.length === 0 ? (
               <p className="py-6 text-center text-[14px] text-muted-foreground">
                 Claude didn't find any {info?.noun[1]} in that passage.
@@ -564,12 +630,14 @@ const AssistDialog = ({
                           fieldsFor(row, i)}
                         {!row.useExisting && (
                           <Field
-                            label="Description"
+                            label={
+                              kind === "lore" ? "Lore text" : "Description"
+                            }
                             htmlFor={`assist-${i}-desc`}
                           >
                             <Textarea
                               id={`assist-${i}-desc`}
-                              rows={2}
+                              rows={kind === "lore" ? 6 : 2}
                               value={row.description}
                               onChange={(e) =>
                                 update(i, { description: e.target.value })

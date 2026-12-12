@@ -27,14 +27,25 @@ module Api
       end
 
       def things(game)
-        compendium + named(game.locations).map { |place| result("Location", place, place.location_type.capitalize) }
+        compendium(game) + places(game)
       end
 
-      def compendium
+      def places(game)
+        named(game.locations).map { |place| result("Location", place, place.location_type.capitalize) }
+      end
+
+      def compendium(game)
         named(Spell).map { |spell| result("Spell", spell, "#{spell.level} · #{spell.school}") } +
           named(Monster).map { |monster| result("Monster", monster, "CR #{monster.challenge_rating}") } +
           named(Item).map { |item| result("Item", item, item.quality.to_s.tr("_", " ")) } +
-          named(LoreEntry).map { |entry| result("LoreEntry", entry, entry.category) }
+          named(LoreEntry.visible_to(game)).map { |entry| result("LoreEntry", entry, lore_detail(entry)) }
+      end
+
+      # "The Nine Hells"; a campaign's own lore reads "Homebrew · <category>".
+      def lore_detail(entry)
+        return entry.category unless entry.homebrew?
+
+        [LoreEntry::HOMEBREW, entry.category].uniq.join(" · ")
       end
 
       def named(scope)

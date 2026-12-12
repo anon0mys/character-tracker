@@ -10,7 +10,6 @@ import {
   IFeatType,
   IRuleType,
   ILoreEntryType,
-  LoreLinks,
 } from "../Api";
 import { cn } from "../lib/utils";
 import { useAuth } from "../Auth";
@@ -30,6 +29,9 @@ import RulesTab from "../Components/Compendium/RulesTab";
 import RuleDetailPane from "../Components/Compendium/RuleDetailPane";
 import LoreTab from "../Components/Compendium/LoreTab";
 import LoreDetailPane from "../Components/Compendium/LoreDetailPane";
+import LoreForm from "../Components/Compendium/LoreForm";
+import useLore from "../Components/Compendium/useLore";
+import { useGame } from "../Contexts";
 import { useIsDesktop } from "../Hooks/useIsDesktop";
 import useRecordView from "../Hooks/useRecordView";
 import { PHONE_TAKEOVER } from "../Components/Shared/recordPanel";
@@ -70,10 +72,12 @@ const Compendium = () => {
   const [selectedFeat, setSelectedFeat] = useState<IFeatType | null>(null);
   const [selectedRule, setSelectedRule] = useState<IRuleType | null>(null);
   const [selectedLore, setSelectedLore] = useState<ILoreEntryType | null>(null);
-  const [lore, setLore] = useState<{
-    entries: ILoreEntryType[];
-    links: LoreLinks;
-  }>({ entries: [], links: {} });
+  const { game } = useGame();
+  const lore = useLore(game?.id, active === "lore");
+  // The homebrew form: closed, writing a new entry (null), or editing one.
+  const [loreForm, setLoreForm] = useState<
+    { entry: ILoreEntryType | null } | undefined
+  >(undefined);
   // The open entry lives in the URL (?id=12), so Back closes it and journal
   // chips can link to it. Desktop shows it beside the list; phones cover the
   // list with it, which stays where it was underneath.
@@ -119,9 +123,25 @@ const Compendium = () => {
   // another entry, Back/Forward) is a lookup, not a fetch.
   useEffect(() => {
     if (active !== "lore" || !linkedId) return;
-    const linked = lore.entries.find((e) => String(e.id) === linkedId);
+    const linked = lore.entries?.find((e) => String(e.id) === linkedId);
     if (linked) setSelectedLore(linked);
   }, [active, linkedId, lore.entries]);
+
+  // After a homebrew save the list reloads; show the saved entry.
+  const loreSaved = (entry: ILoreEntryType) => {
+    const editing = !!loreForm?.entry;
+    setLoreForm(undefined);
+    lore.reload();
+    setSelectedLore(entry);
+    if (editing) return;
+    view.open({ id: entry.id });
+  };
+
+  const loreDeleted = () => {
+    setLoreForm(undefined);
+    lore.reload();
+    closeDetail();
+  };
 
   // A link inside a lore entry goes a step deeper, so Back returns to it.
   const openLore = (entry: ILoreEntryType) => {
@@ -190,9 +210,10 @@ const Compendium = () => {
       {active === "lore" ? (
         <div className="flex min-h-0 flex-grow gap-4">
           <LoreTab
+            entries={lore.entries}
             onSelect={pick(setSelectedLore)}
             selectedId={selectedLore?.id}
-            onLoad={(entries, links) => setLore({ entries, links })}
+            onNew={game ? () => setLoreForm({ entry: null }) : undefined}
           />
           {selectedLore && isDesktop && (
             <div
@@ -202,9 +223,10 @@ const Compendium = () => {
               <div className="mx-auto max-w-[72ch]">
                 <LoreDetailPane
                   entry={selectedLore}
-                  entries={lore.entries}
+                  entries={lore.entries ?? []}
                   links={lore.links}
                   onOpen={openLore}
+                  onEdit={(entry) => setLoreForm({ entry })}
                 />
               </div>
             </div>
@@ -350,12 +372,28 @@ const Compendium = () => {
         <div key={selectedLore.id} className={PHONE_TAKEOVER}>
           <LoreDetailPane
             entry={selectedLore}
-            entries={lore.entries}
+            entries={lore.entries ?? []}
             links={lore.links}
             onOpen={openLore}
+            onEdit={(entry) => setLoreForm({ entry })}
             onClose={closeDetail}
           />
         </div>
+      )}
+
+      {loreForm && game?.id && (
+        <LoreForm
+          open
+          entry={loreForm.entry}
+          gameId={game.id}
+          campaignName={game.name}
+          categories={Array.from(
+            new Set((lore.entries ?? []).map((e) => e.category)),
+          )}
+          onClose={() => setLoreForm(undefined)}
+          onSaved={loreSaved}
+          onDeleted={loreDeleted}
+        />
       )}
 
       {selectedFeat && !isDesktop && (

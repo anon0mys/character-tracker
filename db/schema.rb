@@ -10,7 +10,7 @@
 #
 # It's strongly recommended that you check this file into your version control system.
 
-ActiveRecord::Schema.define(version: 2026_12_12_210000) do
+ActiveRecord::Schema.define(version: 2026_12_12_223000) do
 
   # These are extensions that must be enabled in order to support this database
   enable_extension "plpgsql"
@@ -391,6 +391,8 @@ ActiveRecord::Schema.define(version: 2026_12_12_210000) do
     t.string "source"
     t.datetime "created_at", precision: 6, null: false
     t.datetime "updated_at", precision: 6, null: false
+    t.bigint "game_id"
+    t.index ["game_id"], name: "index_lore_entries_on_game_id"
     t.index ["position"], name: "index_lore_entries_on_position"
     t.index ["slug"], name: "index_lore_entries_on_slug", unique: true
   end
@@ -566,6 +568,7 @@ ActiveRecord::Schema.define(version: 2026_12_12_210000) do
   add_foreign_key "loadouts", "characters"
   add_foreign_key "locations", "games"
   add_foreign_key "locations", "locations", column: "parent_id"
+  add_foreign_key "lore_entries", "games"
   add_foreign_key "npcs", "games"
   add_foreign_key "npcs", "locations"
   add_foreign_key "subclasses", "archetypes"

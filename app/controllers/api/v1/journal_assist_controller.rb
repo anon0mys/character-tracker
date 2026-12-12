@@ -1,7 +1,7 @@
 module Api
   module V1
-    # AI assist in the journal editor. The person highlights a passage and asks
-    # for its items, NPCs or places: `create` (POST journal_assist) has Claude
+    # AI assist in the journal editor. The person highlights a passage (or, for
+    # lore, takes the whole entry) and asks for its items, NPCs, places or lore: `create` (POST journal_assist) has Claude
     # draft them, the person checks the drafts, then `records` saves the ones
     # they kept and returns what the editor should link the words to.
     class JournalAssistController < ApiController
@@ -38,6 +38,7 @@ module Api
                  when "items" then save_item(record)
                  when "npcs" then save_npc(record)
                  when "locations" then save_location(record)
+                 when "lore" then save_lore(record)
                  end
         { type: target.class.name, id: target.id, label: target.name, written_as: record[:written_as].to_s }
       end
@@ -75,6 +76,15 @@ module Api
         @game.locations.create!(name: attrs[:name], description: attrs[:description].presence,
           location_type: attrs[:location_type].presence_in(Location::LOCATION_TYPES) || "zone",
           parent: place(attrs[:parent_id]))
+      end
+
+      # New lore is the campaign's homebrew; lore it can already see is linked.
+      def save_lore(record)
+        attrs = record.permit(:existing_id, :name, :description, :category, :summary, :aliases)
+        return LoreEntry.visible_to(@game).find(attrs[:existing_id]) if attrs[:existing_id].present?
+
+        @game.lore_entries.create!(name: attrs[:name], body: attrs[:description].to_s, category: attrs[:category],
+          summary: attrs[:summary].to_s, aliases: attrs[:aliases].to_s)
       end
 
       def place(id)

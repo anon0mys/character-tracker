@@ -11,6 +11,11 @@ describe "/api/v1/games/:game_id/journal_assist" do
 
   def json = response.parsed_body
 
+  def only_lore
+    expect(game.lore_entries.count).to eq(1)
+    game.lore_entries.first
+  end
+
   describe "drafting" do
     it "returns Claude's drafts with the campaign's people and places to pick from" do
       inn = create(:location, game:, name: "Gilded Stag")
@@ -44,6 +49,33 @@ describe "/api/v1/games/:game_id/journal_assist" do
   describe "saving" do
     def save(kind, records)
       post api_v1_game_journal_assist_records_path(game), headers: @auth_headers, params: { kind:, records: }, as: :json
+    end
+
+    it "saves new lore as the campaign's homebrew and links lore it can already see" do
+      asmodeus = create(:lore_entry, name: "Asmodeus")
+
+      save("lore", [
+             { existing_id: asmodeus.id, name: "Asmodeus", written_as: "Asmodeus" },
+             { name: "The Sunken Vault", description: "- Lies under the lake.", category: "Places",
+               summary: "A drowned vault.", aliases: "the vault", written_as: "the vault" },
+           ])
+
+      expect(response).to have_http_status(:created)
+      vault = only_lore
+      expect(vault).to have_attributes(name: "The Sunken Vault", body: "- Lies under the lake.", category: "Places",
+        summary: "A drowned vault.", aliases: "the vault", source: "Homebrew")
+      expect(json["data"]).to eq([
+                                   { "type" => "LoreEntry", "id" => asmodeus.id, "label" => "Asmodeus", "written_as" => "Asmodeus" },
+                                   { "type" => "LoreEntry", "id" => vault.id, "label" => "The Sunken Vault", "written_as" => "the vault" },
+                                 ])
+    end
+
+    it "won't link another campaign's lore" do
+      secret = create(:lore_entry, game: create(:game), slug: nil)
+
+      save("lore", [{ existing_id: secret.id, name: secret.name, written_as: "x" }])
+
+      expect(response).to have_http_status(:not_found)
     end
 
     it "adds items to the campaign, reusing Compendium items, and returns links for the text" do

@@ -51,6 +51,16 @@ describe "GET /api/v1/games/:game_id/mentions" do
                                                   "detail" => "The Nine Hells" }])
   end
 
+  it "finds this campaign's homebrew lore, but not another campaign's" do
+    ours = create(:lore_entry, game:, name: "Avernite Order", category: "Factions", slug: nil)
+    create(:lore_entry, game: create(:game), name: "Avernite Secret", slug: nil)
+
+    get api_v1_game_mentions_path(game), headers: @auth_headers, params: { kind: "things", q: "avernite" }
+
+    expect(response.parsed_body["data"]).to eq([{ "type" => "LoreEntry", "id" => ours.id, "label" => "Avernite Order",
+                                                  "detail" => "Homebrew · Factions" }])
+  end
+
   it "finds this game's places among things" do
     keep = create(:location, game:, name: "Firewatch Keep", location_type: "building")
     create(:location, game: create(:game), name: "Firewatch Elsewhere")
