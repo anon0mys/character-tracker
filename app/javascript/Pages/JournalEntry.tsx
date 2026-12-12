@@ -1,6 +1,6 @@
 import React, { useEffect, useMemo, useRef, useState } from "react";
 import { Link, useNavigate, useParams } from "react-router-dom";
-import { ChevronLeft, Trash2 } from "lucide-react";
+import { ChevronLeft, ChevronRight, Trash2 } from "lucide-react";
 import { Awareness } from "y-protocols/awareness";
 import { Client, ICharacterType, IJournalEntry, IMentionRef } from "../Api";
 import { useAuth } from "../Auth";
@@ -352,28 +352,74 @@ const JournalEntry = () => {
             token={token}
             onChange={(photos) => setEntry({ ...entry, photos })}
           />
-          {entry.previous && (
-            <button
-              type="button"
-              onClick={() =>
-                navigate(`/campaigns/${gameId}/journal/${entry.previous!.id}`)
-              }
-              className="flex min-h-[52px] items-center gap-[10px] rounded-[12px] border border-border bg-secondary px-[13px] py-[9px] text-left"
-            >
-              <ChevronLeft className="h-[15px] w-[15px] text-muted-foreground" />
-              <span className="flex flex-col">
-                <span className="font-mono text-[11px] text-muted-foreground">
-                  Entry {entry.previous.number} · {entry.previous.played_on}
-                </span>
-                <span className="text-[14px] font-medium">
-                  {entry.previous.title || "Untitled"}
-                </span>
-              </span>
-            </button>
+          {(entry.previous || entry.next) && (
+            <div className="grid grid-cols-2 gap-[10px]">
+              <EntryNavButton
+                direction="previous"
+                target={entry.previous}
+                onGo={(id) => navigate(`/campaigns/${gameId}/journal/${id}`)}
+              />
+              <EntryNavButton
+                direction="next"
+                target={entry.next}
+                onGo={(id) => navigate(`/campaigns/${gameId}/journal/${id}`)}
+              />
+            </div>
           )}
         </aside>
       </div>
     </div>
+  );
+};
+
+type EntryNavTarget = NonNullable<IJournalEntry["previous"]>;
+
+/** One half of the previous / next pair; disabled at either end of the journal. */
+const EntryNavButton = ({
+  direction,
+  target,
+  onGo,
+}: {
+  direction: "previous" | "next";
+  target?: EntryNavTarget | null;
+  onGo: (id: number) => void;
+}) => {
+  const isNext = direction === "next";
+  const Chevron = isNext ? ChevronRight : ChevronLeft;
+  return (
+    <button
+      type="button"
+      disabled={!target}
+      onClick={() => target && onGo(target.id)}
+      aria-label={
+        target
+          ? `${isNext ? "Next" : "Previous"} entry: ${target.title || "Untitled"}`
+          : isNext
+            ? "No next entry"
+            : "No previous entry"
+      }
+      className={`flex min-h-[52px] min-w-0 items-center gap-[8px] rounded-[12px] border border-border bg-secondary px-[11px] py-[9px] disabled:cursor-default disabled:opacity-50 ${
+        isNext ? "flex-row-reverse text-right" : "text-left"
+      }`}
+    >
+      <Chevron className="h-[15px] w-[15px] flex-shrink-0 text-muted-foreground" />
+      <span className="flex min-w-0 flex-col">
+        {target ? (
+          <>
+            <span className="truncate font-mono text-[11px] text-muted-foreground">
+              Entry {target.number}
+            </span>
+            <span className="truncate text-[14px] font-medium">
+              {target.title || "Untitled"}
+            </span>
+          </>
+        ) : (
+          <span className="text-[13px] text-muted-foreground">
+            {isNext ? "Latest entry" : "First entry"}
+          </span>
+        )}
+      </span>
+    </button>
   );
 };
 
