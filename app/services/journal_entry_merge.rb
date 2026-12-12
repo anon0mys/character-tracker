@@ -1,7 +1,8 @@
 # Combines journal entries into the earliest of them (lowest number) and
 # deletes the rest. Bodies join in entry order, each later entry starting with
 # a heading of its title and date, so marks, @/# chips and text all survive.
-# The kept entry takes the first title any of them has and the earliest date.
+# The kept entry takes the first title any of them has and the earliest date,
+# and every entry's photos, in entry order.
 #
 # Open editors are told to reload (the kept entry) or leave (the others).
 class JournalEntryMerge
@@ -25,6 +26,7 @@ class JournalEntryMerge
       keep.update!(title: entries.filter_map { |entry| entry.title.presence }.first,
         played_on: entries.map(&:played_on).min)
       keep.replace_document!(body:, state: Journal::Ydoc.states_for([body]).first)
+      rest.each { |entry| keep.absorb_photos_from!(entry) }
       rest.each(&:destroy!)
     end
     announce(keep, rest)

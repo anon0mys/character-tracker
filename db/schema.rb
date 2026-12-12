@@ -10,7 +10,7 @@
 #
 # It's strongly recommended that you check this file into your version control system.
 
-ActiveRecord::Schema.define(version: 2026_11_22_120000) do
+ActiveRecord::Schema.define(version: 2026_12_12_120000) do
 
   # These are extensions that must be enabled in order to support this database
   enable_extension "plpgsql"
@@ -301,6 +301,17 @@ ActiveRecord::Schema.define(version: 2026_11_22_120000) do
     t.index ["game_id"], name: "index_journal_entries_on_game_id"
   end
 
+  create_table "journal_entry_photos", force: :cascade do |t|
+    t.bigint "journal_entry_id", null: false
+    t.integer "position", null: false
+    t.integer "page_number"
+    t.string "content_type", null: false
+    t.binary "data", null: false
+    t.datetime "created_at", precision: 6, null: false
+    t.datetime "updated_at", precision: 6, null: false
+    t.index ["journal_entry_id"], name: "index_journal_entry_photos_on_journal_entry_id"
+  end
+
   create_table "journal_entry_updates", force: :cascade do |t|
     t.bigint "journal_entry_id", null: false
     t.integer "seq", null: false
@@ -531,6 +542,7 @@ ActiveRecord::Schema.define(version: 2026_11_22_120000) do
   add_foreign_key "holdings", "games"
   add_foreign_key "holdings", "items"
   add_foreign_key "journal_entries", "games"
+  add_foreign_key "journal_entry_photos", "journal_entries", on_delete: :cascade
   add_foreign_key "journal_entry_updates", "journal_entries", on_delete: :cascade
   add_foreign_key "journal_mentions", "journal_entries", on_delete: :cascade
   add_foreign_key "journal_page_import_pages", "journal_page_imports"

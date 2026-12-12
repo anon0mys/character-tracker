@@ -9,6 +9,7 @@ import { useError } from "../Errors";
 import { initials } from "../Components/Shell";
 import {
   DeleteEntriesDialog,
+  EntryPhotos,
   JournalEditor,
   useJournalPresencePing,
   useJournalSync,
@@ -344,6 +345,13 @@ const JournalEntry = () => {
               />
             </div>
           )}
+          <EntryPhotos
+            gameId={gameId}
+            entryId={entry.id}
+            photos={entry.photos ?? []}
+            token={token}
+            onChange={(photos) => setEntry({ ...entry, photos })}
+          />
           {(entry.previous || entry.next) && (
             <div className="grid grid-cols-2 gap-[10px]">
               <EntryNavButton

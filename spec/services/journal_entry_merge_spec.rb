@@ -25,6 +25,20 @@ RSpec.describe JournalEntryMerge do
     expect(kept.journal_mentions.pluck(:mentionable_id)).to eq([kai.id])
   end
 
+  it "carries every entry's photos onto the kept one, in entry order" do
+    first = entry(1, "Decisions", journal_body(["We take the road"]))
+    second = entry(2, "In Chaos", journal_body(["An eyeball"]))
+    third = entry(3, "Aftermath", journal_body(["Quiet"]))
+    first.photos.create!(position: 0, page_number: 1, content_type: "image/png", data: "p1")
+    third.photos.create!(position: 0, page_number: 5, content_type: "image/png", data: "p5")
+    second.photos.create!(position: 0, page_number: 3, content_type: "image/png", data: "p3")
+
+    kept = described_class.call(game, [third.id, first.id, second.id])
+
+    expect(kept.photos.reload.map { |photo| [photo.position, photo.data] }).to eq([[0, "p1"], [1, "p3"], [2, "p5"]])
+    expect(JournalEntryPhoto.count).to eq(3)
+  end
+
   it "keeps passages marked important" do
     first = entry(1, "Decisions", journal_body(["Plain"]))
     marked = { "type" => "doc", "content" => [{ "type" => "paragraph", "content" => [important("The door is cursed")] }] }

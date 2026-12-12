@@ -1,5 +1,6 @@
 # A journal entry. The list view previews its first block (TipTap JSON, so
-# chips survive); the detail view adds its links and the previous and next entries.
+# chips survive); the detail view adds its links, photos and the previous and next
+# entries.
 class JournalEntrySerializer < Blueprinter::Base
   identifier :id
 
@@ -21,6 +22,11 @@ class JournalEntrySerializer < Blueprinter::Base
   end
 
   view :detail do
+    # The notebook pages it was imported from; the images are served by
+    # JournalEntryPhotosController.
+    field(:photos) do |entry|
+      entry.photos.select(:id, :position, :page_number).map { |photo| { id: photo.id, page_number: photo.page_number } }
+    end
     field(:mentions) do |entry|
       entry.journal_mentions.map do |mention|
         { type: mention.mentionable_type, id: mention.mentionable_id, label: mention.label }

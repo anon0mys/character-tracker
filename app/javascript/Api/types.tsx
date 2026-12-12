@@ -504,11 +504,21 @@ interface IJournalEntry {
   mentions?: IMentionRef[];
   /** Chips in the body whose person or thing has been deleted. */
   missing_mentions?: Pick<IMentionRef, "type" | "id">[];
+  /** Detail only: photos kept on the entry (the notebook pages it came from). */
+  photos?: IJournalEntryPhoto[];
   previous?: Pick<
     IJournalEntry,
     "id" | "number" | "title" | "played_on"
   > | null;
   next?: Pick<IJournalEntry, "id" | "number" | "title" | "played_on"> | null;
+}
+
+/** A photo on a journal entry; the image is at
+ * /games/:game_id/journal_entries/:entry_id/photos/:id (needs the token). */
+interface IJournalEntryPhoto {
+  id: number;
+  /** Its page number in the import it came from, if any. */
+  page_number: number | null;
 }
 
 interface IJournalBacklink {
@@ -646,6 +656,7 @@ export type {
   IMentionResult,
   IRichNode,
   IJournalEntry,
+  IJournalEntryPhoto,
   IJournalBacklink,
   IJournalImportant,
   GameRole,

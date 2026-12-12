@@ -5,6 +5,7 @@ class JournalEntry < ApplicationRecord
   belongs_to :game
   has_many :journal_entry_updates, dependent: :delete_all
   has_many :journal_mentions, dependent: :delete_all
+  has_many :photos, -> { order(:position) }, class_name: "JournalEntryPhoto", dependent: :delete_all
 
   before_validation :assign_number, on: :create
   before_validation :default_played_on, on: :create
@@ -50,6 +51,15 @@ class JournalEntry < ApplicationRecord
       update!(body:, ydoc_state: state, update_seq: next_seq, compacted_through: next_seq)
       JournalMentionSync.call(self)
     end
+  end
+
+  # Moves another entry's photos onto this one, after its own (for merging).
+  def absorb_photos_from!(other)
+    offset = (photos.maximum(:position) || -1) + 1
+    other.photos.each_with_index do |photo, index|
+      photo.update!(journal_entry: self, position: offset + index)
+    end
+    photos.reset
   end
 
   # Updates a joining client still needs on top of the snapshot.
