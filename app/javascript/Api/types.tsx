@@ -416,7 +416,13 @@ interface ISpellListType {
   spells: ISpellType[];
 }
 
-type MentionableType = "Character" | "Npc" | "Item" | "Monster" | "Spell";
+type MentionableType =
+  | "Character"
+  | "Npc"
+  | "Item"
+  | "Monster"
+  | "Spell"
+  | "Location";
 
 interface IMentionRef {
   type: MentionableType;
@@ -426,6 +432,53 @@ interface IMentionRef {
 
 interface IMentionResult extends IMentionRef {
   detail: string;
+}
+
+/** What AI assist can pull out of a highlighted journal passage. */
+type AssistKind = "items" | "npcs" | "locations";
+
+interface IAssistPlace {
+  id: number;
+  name: string;
+}
+
+interface IAssistHolder extends IAssistPlace {
+  type: "Character" | "Npc" | "Location";
+}
+
+/** One record Claude drafted from the passage, matched to what the campaign already has. */
+interface IAssistDraft {
+  name: string;
+  /** The words in the passage that name it; the editor links them. */
+  written_as: string;
+  description: string;
+  // items
+  item_type?: string | null;
+  quality?: string | null;
+  quantity?: number;
+  held_by?: IAssistHolder | null;
+  // npcs
+  race?: string | null;
+  archetype?: string | null;
+  found_at?: IAssistPlace | null;
+  // locations
+  location_type?: string;
+  inside?: IAssistPlace | null;
+  /** The Compendium item, NPC or place of the same name, if there is one. */
+  existing: (IAssistPlace & Partial<IItemType>) | null;
+}
+
+interface IAssistResult {
+  records: IAssistDraft[];
+  options: {
+    people: (IAssistPlace & { type: "Character" | "Npc" })[];
+    places: IAssistPlace[];
+  };
+}
+
+/** A record AI assist saved, and the words in the passage to link to it. */
+interface IAssistLink extends IMentionRef {
+  written_as: string;
 }
 
 /** A TipTap JSON node; the journal body and list previews use this shape. */
@@ -584,6 +637,12 @@ export type {
   IPaginationType,
   MentionableType,
   IMentionRef,
+  AssistKind,
+  IAssistPlace,
+  IAssistHolder,
+  IAssistDraft,
+  IAssistResult,
+  IAssistLink,
   IMentionResult,
   IRichNode,
   IJournalEntry,

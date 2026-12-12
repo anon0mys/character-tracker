@@ -42,6 +42,16 @@ describe "GET /api/v1/games/:game_id/mentions" do
     expect(response.parsed_body["data"].map { |r| [r["type"], r["id"]] }).to eq(expected)
   end
 
+  it "finds this game's places among things" do
+    keep = create(:location, game:, name: "Firewatch Keep", location_type: "building")
+    create(:location, game: create(:game), name: "Firewatch Elsewhere")
+
+    get api_v1_game_mentions_path(game), headers: @auth_headers, params: { kind: "things", q: "firewatch" }
+
+    expect(response.parsed_body["data"]).to eq([{ "type" => "Location", "id" => keep.id, "label" => "Firewatch Keep",
+                                                  "detail" => "Building" }])
+  end
+
   it "treats LIKE wildcards in the query literally" do
     create(:item, name: "Rope")
 
