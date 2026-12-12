@@ -13,6 +13,7 @@ type MentionKind = "people" | "things";
 const GROUPS: { type: MentionableType; label: string }[] = [
   { type: "Character", label: "Characters" },
   { type: "Npc", label: "NPCs" },
+  { type: "Location", label: "Places" },
   { type: "Spell", label: "Spells" },
   { type: "Monster", label: "Monsters" },
   { type: "Item", label: "Items" },

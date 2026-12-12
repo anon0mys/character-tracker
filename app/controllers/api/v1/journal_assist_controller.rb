@@ -1,0 +1,95 @@
+module Api
+  module V1
+    # AI assist in the journal editor. The person highlights a passage and asks
+    # for its items, NPCs or places: `create` (POST journal_assist) has Claude
+    # draft them, the person checks the drafts, then `records` saves the ones
+    # they kept and returns what the editor should link the words to.
+    class JournalAssistController < ApiController
+      before_action :authenticate_user!
+      before_action :set_game
+
+      def create
+        assist = JournalAssist.new(game: @game, kind:, text: params[:text], context: params[:context])
+        render json: { data: { records: assist.call, options: assist.options } }
+      rescue JournalAssist::Error => e
+        render json: { errors: [e.message] }, status: :unprocessable_entity
+      end
+
+      def records
+        links = ActiveRecord::Base.transaction do
+          params.require(:records).map { |record| save(record) }
+        end
+        render json: { data: links }, status: :created
+      end
+
+      private
+
+      def set_game
+        @game = current_user.games.find(params[:game_id])
+      end
+
+      def kind
+        params.require(:kind).presence_in(JournalAssist::KINDS) || raise(ActionController::ParameterMissing, :kind)
+      end
+
+      # Each saved record, as a journal link plus the words to turn into it.
+      def save(record)
+        target = case kind
+                 when "items" then save_item(record)
+                 when "npcs" then save_npc(record)
+                 when "locations" then save_location(record)
+                 end
+        { type: target.class.name, id: target.id, label: target.name, written_as: record[:written_as].to_s }
+      end
+
+      # An item the Compendium already has gets a copy in the campaign;
+      # anything else becomes a homebrew item first.
+      def save_item(record)
+        attrs = record.permit(:item_id, :name, :description, :item_type, :quality, :quantity, :holder_type, :holder_id)
+        item = attrs[:item_id].present? ? Item.find(attrs[:item_id]) : Item.create!(new_item_attrs(attrs))
+        holder = holder_for(attrs[:holder_type], attrs[:holder_id])
+        @game.holdings.create!(item:, holder:, quantity: [attrs[:quantity].to_i, 1].max,
+          status: holder.is_a?(Location) ? "stored" : "carried")
+        item
+      end
+
+      def new_item_attrs(attrs)
+        { name: attrs[:name], description: attrs[:description].presence,
+          item_type: attrs[:item_type].presence_in(Item::ITEM_TYPES),
+          quality: attrs[:quality].presence_in(Item::QUALITIES), homebrew: true }
+      end
+
+      def save_npc(record)
+        attrs = record.permit(:existing_id, :name, :description, :race, :archetype, :location_id)
+        return @game.npcs.find(attrs[:existing_id]) if attrs[:existing_id].present?
+
+        @game.npcs.create!(name: attrs[:name], description: attrs[:description].presence, race: attrs[:race].presence,
+          archetype: attrs[:archetype].presence_in(Archetypes.names.map(&:to_s)),
+          location: place(attrs[:location_id]))
+      end
+
+      def save_location(record)
+        attrs = record.permit(:existing_id, :name, :description, :location_type, :parent_id)
+        return @game.locations.find(attrs[:existing_id]) if attrs[:existing_id].present?
+
+        @game.locations.create!(name: attrs[:name], description: attrs[:description].presence,
+          location_type: attrs[:location_type].presence_in(Location::LOCATION_TYPES) || "zone",
+          parent: place(attrs[:parent_id]))
+      end
+
+      def place(id)
+        id.present? ? @game.locations.find(id) : nil
+      end
+
+      # Only this campaign's characters, NPCs and places can hold things.
+      def holder_for(type, id)
+        return nil if type.blank? || id.blank?
+
+        scope = { "Character" => @game.characters, "Npc" => @game.npcs, "Location" => @game.locations }[type]
+        raise ActiveRecord::RecordNotFound, "Unknown holder type" unless scope
+
+        scope.find(id)
+      end
+    end
+  end
+end

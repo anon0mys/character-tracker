@@ -8,6 +8,7 @@ import { initials } from "../Shell";
 import AddHolding from "./AddHolding";
 import DeleteLocation from "./DeleteLocation";
 import useRecordView from "../../Hooks/useRecordView";
+import MentionedInJournal from "../Journal/MentionedInJournal";
 import { PHONE_TAKEOVER } from "../Shared/recordPanel";
 import HoldingDetail from "./HoldingDetail";
 import LocationForm from "./LocationForm";
@@ -396,6 +397,7 @@ const LocationsSection = ({ gameId }: { gameId: number }) => {
                   </p>
                 )}
               </div>
+              <MentionedInJournal type="Location" id={location.id} />
             </>
           )}
         </section>
