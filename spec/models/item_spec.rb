@@ -9,6 +9,7 @@ RSpec.describe Item do
         expect(item).to define_enum_for(:item_type)
           .with_values(combine_to_hash(Item::ITEM_TYPES))
           .backed_by_column_of_type(:string)
+          .with_prefix
       end
     end
   end
