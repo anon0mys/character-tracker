@@ -1,10 +1,18 @@
-import React from "react";
+import React, { createContext, useContext } from "react";
 
 /**
  * Renders the small markdown dialect the SRD rules text uses: ## to #####
  * headings, paragraphs, - and 1. lists, | tables |, and *em* / **strong** /
  * ***both***. Everything is rendered as React text, never as raw HTML.
+ *
+ * [label](target) links go through `renderLink`, which decides what a target
+ * means (the Lore tab's "lore:avernus", "monster:pit-fiend"...). Without it,
+ * or when it returns null, a link shows as its plain label.
  */
+
+type RenderLink = (label: string, target: string) => React.ReactNode | null;
+
+const LinkContext = createContext<RenderLink | undefined>(undefined);
 
 type Block =
   | { kind: "heading"; level: number; text: string }
@@ -85,29 +93,41 @@ const parse = (source: string): Block[] => {
   return blocks;
 };
 
-const INLINE = /(\*\*\*[^*]+\*\*\*|\*\*[^*]+\*\*|\*[^*\s][^*]*\*)/g;
+const INLINE =
+  /(\[[^\]]+\]\([^)]+\)|\*\*\*[^*]+\*\*\*|\*\*[^*]+\*\*|\*[^*\s][^*]*\*)/g;
+const LINK = /^\[([^\]]+)\]\(([^)]+)\)$/;
 
-const Inline = ({ text }: { text: string }) => (
-  <>
-    {text.split(INLINE).map((part, i) => {
-      if (part.startsWith("***") && part.endsWith("***") && part.length > 6)
-        return (
-          <strong key={i} className="font-semibold italic text-foreground">
-            {part.slice(3, -3)}
-          </strong>
-        );
-      if (part.startsWith("**") && part.endsWith("**") && part.length > 4)
-        return (
-          <strong key={i} className="font-semibold text-foreground">
-            {part.slice(2, -2)}
-          </strong>
-        );
-      if (part.startsWith("*") && part.endsWith("*") && part.length > 2)
-        return <em key={i}>{part.slice(1, -1)}</em>;
-      return <React.Fragment key={i}>{part}</React.Fragment>;
-    })}
-  </>
-);
+const Inline = ({ text }: { text: string }) => {
+  const renderLink = useContext(LinkContext);
+  return (
+    <>
+      {text.split(INLINE).map((part, i) => {
+        const link = part.match(LINK);
+        if (link)
+          return (
+            <React.Fragment key={i}>
+              {renderLink?.(link[1], link[2]) ?? link[1]}
+            </React.Fragment>
+          );
+        if (part.startsWith("***") && part.endsWith("***") && part.length > 6)
+          return (
+            <strong key={i} className="font-semibold italic text-foreground">
+              {part.slice(3, -3)}
+            </strong>
+          );
+        if (part.startsWith("**") && part.endsWith("**") && part.length > 4)
+          return (
+            <strong key={i} className="font-semibold text-foreground">
+              {part.slice(2, -2)}
+            </strong>
+          );
+        if (part.startsWith("*") && part.endsWith("*") && part.length > 2)
+          return <em key={i}>{part.slice(1, -1)}</em>;
+        return <React.Fragment key={i}>{part}</React.Fragment>;
+      })}
+    </>
+  );
+};
 
 const HEADING_CLASS: Record<number, string> = {
   2: "mt-2 font-display text-[21px] font-semibold",
@@ -119,78 +139,86 @@ const HEADING_CLASS: Record<number, string> = {
 /** Numbers in table cells are mono, per the house style. */
 const NUMERIC = /^[\d\s+\-–—×/.,%()dgpspc]+$/i;
 
-const RuleMarkdown = ({ source }: { source: string }) => (
-  <div className="flex min-w-0 flex-col gap-3 text-[14px] leading-relaxed text-foreground-2">
-    {parse(source).map((block, i) => {
-      switch (block.kind) {
-        case "heading": {
-          const Tag = `h${Math.min(block.level + 1, 6)}` as "h3";
-          return (
-            <Tag key={i} className={HEADING_CLASS[block.level]}>
-              <Inline text={block.text} />
-            </Tag>
-          );
-        }
-        case "list": {
-          const Tag = block.ordered ? "ol" : "ul";
-          return (
-            <Tag
-              key={i}
-              className={`flex flex-col gap-1 pl-5 ${block.ordered ? "list-decimal" : "list-disc"}`}
-            >
-              {block.items.map((item, j) => (
-                <li key={j}>
-                  <Inline text={item} />
-                </li>
-              ))}
-            </Tag>
-          );
-        }
-        case "table":
-          return (
-            <div
-              key={i}
-              className="max-w-full overflow-x-auto rounded-[10px] border border-border"
-            >
-              <table className="w-full border-collapse text-[13px]">
-                <thead className="bg-secondary">
-                  <tr>
-                    {block.header.map((cell, j) => (
-                      <th
-                        key={j}
-                        className="px-3 py-2 text-left font-semibold text-foreground"
-                      >
-                        <Inline text={cell} />
-                      </th>
-                    ))}
-                  </tr>
-                </thead>
-                <tbody>
-                  {block.rows.map((row, j) => (
-                    <tr key={j} className="border-t border-hairline">
-                      {row.map((cell, k) => (
-                        <td
-                          key={k}
-                          className={`px-3 py-[7px] align-top ${NUMERIC.test(cell) ? "font-mono" : ""} ${cell.length <= 16 ? "whitespace-nowrap" : "min-w-[12ch]"}`}
+const RuleMarkdown = ({
+  source,
+  renderLink,
+}: {
+  source: string;
+  renderLink?: RenderLink;
+}) => (
+  <LinkContext.Provider value={renderLink}>
+    <div className="flex min-w-0 flex-col gap-3 text-[14px] leading-relaxed text-foreground-2">
+      {parse(source).map((block, i) => {
+        switch (block.kind) {
+          case "heading": {
+            const Tag = `h${Math.min(block.level + 1, 6)}` as "h3";
+            return (
+              <Tag key={i} className={HEADING_CLASS[block.level]}>
+                <Inline text={block.text} />
+              </Tag>
+            );
+          }
+          case "list": {
+            const Tag = block.ordered ? "ol" : "ul";
+            return (
+              <Tag
+                key={i}
+                className={`flex flex-col gap-1 pl-5 ${block.ordered ? "list-decimal" : "list-disc"}`}
+              >
+                {block.items.map((item, j) => (
+                  <li key={j}>
+                    <Inline text={item} />
+                  </li>
+                ))}
+              </Tag>
+            );
+          }
+          case "table":
+            return (
+              <div
+                key={i}
+                className="max-w-full overflow-x-auto rounded-[10px] border border-border"
+              >
+                <table className="w-full border-collapse text-[13px]">
+                  <thead className="bg-secondary">
+                    <tr>
+                      {block.header.map((cell, j) => (
+                        <th
+                          key={j}
+                          className="px-3 py-2 text-left font-semibold text-foreground"
                         >
                           <Inline text={cell} />
-                        </td>
+                        </th>
                       ))}
                     </tr>
-                  ))}
-                </tbody>
-              </table>
-            </div>
-          );
-        default:
-          return (
-            <p key={i}>
-              <Inline text={block.text} />
-            </p>
-          );
-      }
-    })}
-  </div>
+                  </thead>
+                  <tbody>
+                    {block.rows.map((row, j) => (
+                      <tr key={j} className="border-t border-hairline">
+                        {row.map((cell, k) => (
+                          <td
+                            key={k}
+                            className={`px-3 py-[7px] align-top ${NUMERIC.test(cell) ? "font-mono" : ""} ${cell.length <= 16 ? "whitespace-nowrap" : "min-w-[12ch]"}`}
+                          >
+                            <Inline text={cell} />
+                          </td>
+                        ))}
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+            );
+          default:
+            return (
+              <p key={i}>
+                <Inline text={block.text} />
+              </p>
+            );
+        }
+      })}
+    </div>
+  </LinkContext.Provider>
 );
 
 export default RuleMarkdown;

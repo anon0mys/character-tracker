@@ -44,6 +44,7 @@ Rails.application.routes.draw do
       end
       resources :feats, only: [:index]
       resources :rules, only: [:index]
+      resources :lore_entries, only: [:index], path: "lore"
       resources :items, only: %i[index create update]
       resources :games, only: %i[index show create update destroy] do
         resources :journal_entries, only: %i[index show create update destroy] do

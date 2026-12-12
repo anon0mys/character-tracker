@@ -9,6 +9,8 @@ import {
   IBackgroundType,
   IFeatType,
   IRuleType,
+  ILoreEntryType,
+  LoreLinks,
 } from "../Api";
 import { cn } from "../lib/utils";
 import { useAuth } from "../Auth";
@@ -26,6 +28,8 @@ import FeatsTab from "../Components/Compendium/FeatsTab";
 import FeatDetailPane from "../Components/Compendium/FeatDetailPane";
 import RulesTab from "../Components/Compendium/RulesTab";
 import RuleDetailPane from "../Components/Compendium/RuleDetailPane";
+import LoreTab from "../Components/Compendium/LoreTab";
+import LoreDetailPane from "../Components/Compendium/LoreDetailPane";
 import { useIsDesktop } from "../Hooks/useIsDesktop";
 import useRecordView from "../Hooks/useRecordView";
 import { PHONE_TAKEOVER } from "../Components/Shared/recordPanel";
@@ -38,6 +42,7 @@ const tabs = [
   { key: "backgrounds", label: "Backgrounds" },
   { key: "feats", label: "Feats" },
   { key: "rules", label: "Rules" },
+  { key: "lore", label: "Lore" },
 ];
 
 const Compendium = () => {
@@ -49,6 +54,7 @@ const Compendium = () => {
     "backgrounds",
     "feats",
     "rules",
+    "lore",
   ].includes(tab ?? "")
     ? tab!
     : "spells";
@@ -63,6 +69,11 @@ const Compendium = () => {
     useState<IBackgroundType | null>(null);
   const [selectedFeat, setSelectedFeat] = useState<IFeatType | null>(null);
   const [selectedRule, setSelectedRule] = useState<IRuleType | null>(null);
+  const [selectedLore, setSelectedLore] = useState<ILoreEntryType | null>(null);
+  const [lore, setLore] = useState<{
+    entries: ILoreEntryType[];
+    links: LoreLinks;
+  }>({ entries: [], links: {} });
   // The open entry lives in the URL (?id=12), so Back closes it and journal
   // chips can link to it. Desktop shows it beside the list; phones cover the
   // list with it, which stays where it was underneath.
@@ -87,6 +98,7 @@ const Compendium = () => {
       backgrounds: selectedBackground,
       feats: selectedFeat,
       rules: selectedRule,
+      lore: selectedLore,
     }[active] ?? null;
 
   // Back (or a link without ?id) closes whatever was open.
@@ -99,8 +111,23 @@ const Compendium = () => {
     setSelectedBackground(null);
     setSelectedFeat(null);
     setSelectedRule(null);
+    setSelectedLore(null);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [linkedId]);
+
+  // Lore is all loaded at once, so ?id=<n> (a journal chip, a link inside
+  // another entry, Back/Forward) is a lookup, not a fetch.
+  useEffect(() => {
+    if (active !== "lore" || !linkedId) return;
+    const linked = lore.entries.find((e) => String(e.id) === linkedId);
+    if (linked) setSelectedLore(linked);
+  }, [active, linkedId, lore.entries]);
+
+  // A link inside a lore entry goes a step deeper, so Back returns to it.
+  const openLore = (entry: ILoreEntryType) => {
+    setSelectedLore(entry);
+    view.push({ id: entry.id });
+  };
 
   // A link (or Forward) to ?id=<n>: fetch that entry.
   useEffect(() => {
@@ -125,7 +152,8 @@ const Compendium = () => {
           Compendium
         </h1>
         <p className="text-sm text-muted-foreground">
-          Spells, items, monsters, races, backgrounds, feats and the rules.
+          Spells, items, monsters, races, backgrounds, feats, the rules and the
+          lore of the planes.
         </p>
       </div>
 
@@ -144,6 +172,7 @@ const Compendium = () => {
                 setSelectedBackground(null);
                 setSelectedFeat(null);
                 setSelectedRule(null);
+                setSelectedLore(null);
               }}
               className={cn(
                 "flex min-h-[38px] items-center rounded-lg px-4 text-[13px] no-underline",
@@ -158,7 +187,30 @@ const Compendium = () => {
         </div>
       </div>
 
-      {active === "rules" ? (
+      {active === "lore" ? (
+        <div className="flex min-h-0 flex-grow gap-4">
+          <LoreTab
+            onSelect={pick(setSelectedLore)}
+            selectedId={selectedLore?.id}
+            onLoad={(entries, links) => setLore({ entries, links })}
+          />
+          {selectedLore && isDesktop && (
+            <div
+              key={selectedLore.id}
+              className="hidden min-w-0 flex-grow overflow-y-auto rounded-2xl border border-border bg-card p-[22px_26px] lg:block lg:max-h-[calc(100vh-170px)]"
+            >
+              <div className="mx-auto max-w-[72ch]">
+                <LoreDetailPane
+                  entry={selectedLore}
+                  entries={lore.entries}
+                  links={lore.links}
+                  onOpen={openLore}
+                />
+              </div>
+            </div>
+          )}
+        </div>
+      ) : active === "rules" ? (
         <div className="flex min-h-0 flex-grow gap-4">
           <RulesTab
             onSelect={pick(setSelectedRule)}
@@ -291,6 +343,18 @@ const Compendium = () => {
       {selectedRule && !isDesktop && (
         <div className={PHONE_TAKEOVER}>
           <RuleDetailPane rule={selectedRule} onClose={closeDetail} />
+        </div>
+      )}
+
+      {selectedLore && !isDesktop && (
+        <div key={selectedLore.id} className={PHONE_TAKEOVER}>
+          <LoreDetailPane
+            entry={selectedLore}
+            entries={lore.entries}
+            links={lore.links}
+            onOpen={openLore}
+            onClose={closeDetail}
+          />
         </div>
       )}
 

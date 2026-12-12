@@ -28,6 +28,7 @@ const COMPENDIUM_TAB: Record<string, string> = {
   Item: "items",
   Monster: "monsters",
   Spell: "spells",
+  LoreEntry: "lore",
 };
 
 /** Where a chip leads: the character sheet, the campaign's NPC or place, or the Compendium entry. */

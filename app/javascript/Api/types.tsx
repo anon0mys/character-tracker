@@ -396,6 +396,23 @@ interface IRuleType {
   source?: string | null;
 }
 
+/** A piece of setting lore (a plane, an archdevil, a kind of dragon...), as markdown. */
+interface ILoreEntryType {
+  id: number;
+  name: string;
+  slug: string;
+  category: string;
+  position: number;
+  summary: string;
+  /** Other names, comma-separated, searched alongside the name. */
+  aliases: string;
+  body: string;
+  source?: string | null;
+}
+
+/** GET /lore resolves the bodies' monster and spell links: "monster:pit-fiend" → id. */
+type LoreLinks = Record<string, number>;
+
 interface ISpellType {
   id: number | null;
   name: string;
@@ -422,7 +439,8 @@ type MentionableType =
   | "Item"
   | "Monster"
   | "Spell"
-  | "Location";
+  | "Location"
+  | "LoreEntry";
 
 interface IMentionRef {
   type: MentionableType;
@@ -654,6 +672,8 @@ export type {
   IBackgroundFeature,
   IFeatType,
   IRuleType,
+  ILoreEntryType,
+  LoreLinks,
   ISpellType,
   ISpellListType,
   IPaginationType,

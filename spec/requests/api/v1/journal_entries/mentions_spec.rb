@@ -42,6 +42,15 @@ describe "GET /api/v1/games/:game_id/mentions" do
     expect(response.parsed_body["data"].map { |r| [r["type"], r["id"]] }).to eq(expected)
   end
 
+  it "finds lore entries among things" do
+    avernus = create(:lore_entry, name: "Avernus", category: "The Nine Hells")
+
+    get api_v1_game_mentions_path(game), headers: @auth_headers, params: { kind: "things", q: "avern" }
+
+    expect(response.parsed_body["data"]).to eq([{ "type" => "LoreEntry", "id" => avernus.id, "label" => "Avernus",
+                                                  "detail" => "The Nine Hells" }])
+  end
+
   it "finds this game's places among things" do
     keep = create(:location, game:, name: "Firewatch Keep", location_type: "building")
     create(:location, game: create(:game), name: "Firewatch Elsewhere")

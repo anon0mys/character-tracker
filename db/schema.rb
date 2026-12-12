@@ -10,7 +10,7 @@
 #
 # It's strongly recommended that you check this file into your version control system.
 
-ActiveRecord::Schema.define(version: 2026_12_12_120000) do
+ActiveRecord::Schema.define(version: 2026_12_12_210000) do
 
   # These are extensions that must be enabled in order to support this database
   enable_extension "plpgsql"
@@ -378,6 +378,21 @@ ActiveRecord::Schema.define(version: 2026_12_12_120000) do
     t.bigint "parent_id"
     t.index ["game_id"], name: "index_locations_on_game_id"
     t.index ["parent_id"], name: "index_locations_on_parent_id"
+  end
+
+  create_table "lore_entries", force: :cascade do |t|
+    t.string "name", null: false
+    t.string "slug", null: false
+    t.string "category", null: false
+    t.integer "position", default: 0, null: false
+    t.string "summary", default: "", null: false
+    t.string "aliases", default: "", null: false
+    t.text "body", default: "", null: false
+    t.string "source"
+    t.datetime "created_at", precision: 6, null: false
+    t.datetime "updated_at", precision: 6, null: false
+    t.index ["position"], name: "index_lore_entries_on_position"
+    t.index ["slug"], name: "index_lore_entries_on_slug", unique: true
   end
 
   create_table "monsters", force: :cascade do |t|
