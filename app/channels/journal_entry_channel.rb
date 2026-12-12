@@ -8,6 +8,10 @@
 #               (Postgres NOTIFY caps payloads); peers then rejoin
 #   awareness → cursors and names, relayed only
 #   snapshot  → { state, body, through_seq } stored; log compacted; mentions synced
+#
+# The server also sends { type: "reset" } when the entry's document was
+# replaced (a merge), and { type: "gone", merged_into } when it was deleted.
+# Edits sent to a deleted entry are dropped.
 class JournalEntryChannel < ApplicationCable::Channel
   # Base64 update bytes that fit in a NOTIFY (8000) with room for the envelope.
   MAX_BROADCAST_UPDATE = 6_000
@@ -20,8 +24,16 @@ class JournalEntryChannel < ApplicationCable::Channel
     transmit(init_payload(entry))
   end
 
+  # Tells open editors the entry was deleted, and where its text went if it
+  # was merged into another entry.
+  def self.announce_gone(entry, merged_into: nil)
+    broadcast_to(entry, { type: "gone", merged_into: })
+  end
+
   def update(data)
     entry = find_entry
+    return unless entry
+
     seq = entry.append_update!(decode(data["update"]))
     message = if data["update"].to_s.bytesize > MAX_BROADCAST_UPDATE
                 { type: "resync", seq:, from: data["from"] }
@@ -33,11 +45,15 @@ class JournalEntryChannel < ApplicationCable::Channel
 
   # Cursor and name updates (y-protocols awareness): relayed, never stored.
   def awareness(data)
-    self.class.broadcast_to(find_entry, { type: "awareness", update: data["update"], from: data["from"] })
+    entry = find_entry
+    return unless entry
+
+    self.class.broadcast_to(entry, { type: "awareness", update: data["update"], from: data["from"] })
   end
 
   def snapshot(data)
-    find_entry.store_snapshot!(state: decode(data["state"]), body: data["body"] || {}, through_seq: data["through_seq"])
+    find_entry&.store_snapshot!(state: decode(data["state"]), body: data["body"] || {},
+      through_seq: data["through_seq"])
   end
 
   private

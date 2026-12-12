@@ -86,6 +86,48 @@ describe "/api/v1/games/:game_id/journal_entries" do
       expect(response).to have_http_status(:accepted)
       expect(JournalEntryUpdate.count).to eq(0)
     end
+
+    it "tells open editors the entry is gone" do
+      entry = create(:journal_entry, game:)
+
+      expect { delete api_v1_game_journal_entry_path(game, entry), headers: @auth_headers }
+        .to have_broadcasted_to(entry).from_channel(JournalEntryChannel).with(type: "gone", merged_into: nil)
+    end
+  end
+
+  describe "POST merge" do
+    it "combines the entries into the earliest and returns it" do
+      first = create(:journal_entry, game:, number: 1, body: journal_body(["First"]))
+      second = create(:journal_entry, game:, number: 2, title: "Second", body: journal_body(["Later"]))
+
+      post merge_api_v1_game_journal_entries_path(game), headers: @auth_headers,
+        params: { ids: [first.id, second.id] }
+
+      expect(response).to have_http_status(:ok)
+      expect(response.parsed_body["data"]).to include("id" => first.id, "number" => 1)
+      expect(JournalText.call(first.reload.body)).to include("First", "Later")
+      expect(first.ydoc_state).to be_present
+      expect(JournalEntry.exists?(second.id)).to be(false)
+    end
+
+    it "needs at least two entries" do
+      first = create(:journal_entry, game:)
+
+      post merge_api_v1_game_journal_entries_path(game), headers: @auth_headers, params: { ids: [first.id] }
+
+      expect(response).to have_http_status(:unprocessable_entity)
+    end
+
+    it "won't merge another campaign's entry" do
+      first = create(:journal_entry, game:)
+      other = create(:journal_entry, game: outsider_game)
+
+      post merge_api_v1_game_journal_entries_path(game), headers: @auth_headers,
+        params: { ids: [first.id, other.id] }
+
+      expect(response).to have_http_status(:not_found)
+      expect(JournalEntry.exists?(other.id)).to be(true)
+    end
   end
 
   context "when the user is not in the game" do
