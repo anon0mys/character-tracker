@@ -1,10 +1,19 @@
-import React, { useEffect, useState } from "react";
-import { ChevronLeft, ChevronRight, ImageOff, Loader2 } from "lucide-react";
+import React, { useEffect, useRef, useState } from "react";
+import {
+  ChevronLeft,
+  ChevronRight,
+  ImageOff,
+  ImagePlus,
+  Loader2,
+} from "lucide-react";
 import { Client, IJournalEntryPhoto } from "../../Api";
 import { announceSessionExpired } from "../../Auth/session";
-import { Button } from "../ui";
+import { Button, toast } from "../ui";
 import { Dialog, DialogContent, DialogTitle } from "../ui/dialog";
 import { cn } from "../../lib/utils";
+import shrink from "./shrinkPhoto";
+
+const MAX_PER_UPLOAD = 20;
 
 /**
  * An entry photo as a blob URL. The image needs the sign-in token, so it is
@@ -86,14 +95,15 @@ interface EntryPhotosProps {
   entryId: number;
   photos: IJournalEntryPhoto[];
   token: string | null | undefined;
-  /** A photo was removed; the rest, in order. */
+  /** Photos were added or removed: the entry's photos now, in order. */
   onChange: (photos: IJournalEntryPhoto[]) => void;
 }
 
 /**
- * The notebook pages a journal entry was imported from: a row of thumbnails
- * (scrolls sideways on phones), each opening a larger look with page-to-page
- * arrows and a way to remove a photo.
+ * A journal entry's photos (notebook pages it was imported from, and images
+ * members add): a row of thumbnails (scrolls sideways on phones) ending in an
+ * Add tile that takes photos from the camera or library, each opening a larger
+ * look with previous/next arrows and a way to remove a photo.
  */
 const EntryPhotos = ({
   gameId,
@@ -106,17 +116,56 @@ const EntryPhotos = ({
   const [open, setOpen] = useState<number | null>(null);
   const [confirming, setConfirming] = useState(false);
   const [removing, setRemoving] = useState(false);
+  const [adding, setAdding] = useState(0);
+  const picker = useRef<HTMLInputElement>(null);
   const base = `/games/${gameId}/journal_entries/${entryId}/photos`;
 
   useEffect(() => setConfirming(false), [open]);
 
-  if (photos.length === 0) return null;
   const current = open === null ? null : photos[open];
 
   const step = (by: number) =>
     setOpen((index) =>
       index === null ? null : (index + by + photos.length) % photos.length,
     );
+
+  // Multipart, so straight to fetch rather than the JSON client. GIFs go as
+  // they are (to keep any animation); other images are shrunk like imports.
+  const add = async (list: FileList | null) => {
+    const files = Array.from(list ?? []).slice(0, MAX_PER_UPLOAD);
+    if (picker.current) picker.current.value = "";
+    if (files.length === 0) return;
+    setAdding(files.length);
+    try {
+      const form = new FormData();
+      for (const [index, file] of files.entries()) {
+        const gif = file.type === "image/gif";
+        form.append(
+          "photos[]",
+          gif ? file : await shrink(file),
+          gif ? file.name : `photo-${index + 1}.jpg`,
+        );
+      }
+      const response = await fetch(`${process.env.API_BASE_URL}${base}`, {
+        method: "POST",
+        headers: token ? { Authorization: `Bearer ${token}` } : {},
+        body: form,
+      });
+      if (response.status === 401) return announceSessionExpired();
+      const json = await response.json().catch(() => ({}));
+      if (!response.ok)
+        throw new Error(json.errors?.[0] ?? "The photos couldn't be added");
+      onChange(json.data);
+    } catch (error: any) {
+      toast({
+        variant: "destructive",
+        title: "Couldn't add photos",
+        description: error?.message ?? "Try again",
+      });
+    } finally {
+      setAdding(0);
+    }
+  };
 
   const remove = () => {
     if (!current) return;
@@ -141,9 +190,9 @@ const EntryPhotos = ({
   return (
     <div className="flex flex-col gap-3 rounded-[14px] border border-border bg-card p-[18px]">
       <h2 className="flex items-baseline gap-2 font-display text-[19px] font-semibold">
-        Notebook pages
+        Photos
         <span className="font-mono text-[12px] font-normal text-muted-foreground">
-          {photos.length}
+          {photos.length || ""}
         </span>
       </h2>
       <div className="-mx-[18px] flex gap-[10px] overflow-x-auto px-[18px] pb-1 lg:mx-0 lg:grid lg:grid-cols-3 lg:overflow-visible lg:px-0">
@@ -161,10 +210,31 @@ const EntryPhotos = ({
               className="aspect-[3/4] w-full rounded-[8px] border border-border bg-secondary object-cover"
             />
             <span className="font-mono text-[11px] text-muted-foreground">
-              {photo.page_number ?? index + 1}
+              {photo.page_number ? `p. ${photo.page_number}` : "\u00a0"}
             </span>
           </button>
         ))}
+        <button
+          type="button"
+          onClick={() => picker.current?.click()}
+          disabled={adding > 0}
+          className="flex aspect-[3/4] w-[84px] flex-shrink-0 self-start flex-col items-center justify-center gap-1 rounded-[8px] border border-dashed border-border text-[12px] text-muted-foreground hover:bg-secondary disabled:opacity-60 lg:w-auto"
+        >
+          {adding > 0 ? (
+            <Loader2 className="h-5 w-5 animate-spin" />
+          ) : (
+            <ImagePlus className="h-5 w-5" />
+          )}
+          {adding > 0 ? `Adding ${adding}…` : "Add photo"}
+        </button>
+        <input
+          ref={picker}
+          type="file"
+          accept="image/*"
+          multiple
+          className="hidden"
+          onChange={(e) => add(e.target.files)}
+        />
       </div>
 
       <Dialog

@@ -21,12 +21,15 @@ class JournalEntrySerializer < Blueprinter::Base
     field(:snippet) { |entry| entry.attributes["snippet"] }
   end
 
+  # Photo references (not the images) for the client.
+  def self.photos(list)
+    list.map { |photo| { id: photo.id, page_number: photo.page_number } }
+  end
+
   view :detail do
     # The notebook pages it was imported from; the images are served by
     # JournalEntryPhotosController.
-    field(:photos) do |entry|
-      entry.photos.select(:id, :position, :page_number).map { |photo| { id: photo.id, page_number: photo.page_number } }
-    end
+    field(:photos) { |entry| photos(entry.photos.select(:id, :position, :page_number)) }
     field(:mentions) do |entry|
       entry.journal_mentions.map do |mention|
         { type: mention.mentionable_type, id: mention.mentionable_id, label: mention.label }
