@@ -6,9 +6,24 @@ import StarterKit from "@tiptap/starter-kit";
 import Collaboration from "@tiptap/extension-collaboration";
 import CollaborationCursor from "@tiptap/extension-collaboration-cursor";
 import { Awareness } from "y-protocols/awareness";
-import { Bold, Heading3, Italic, List, Star } from "lucide-react";
-import { Client, IItemType, IMentionRef, INpcType } from "../../Api";
+import { Bold, Heading3, Italic, List, Sparkles, Star } from "lucide-react";
+import {
+  AssistKind,
+  Client,
+  IAssistLink,
+  IItemType,
+  IMentionRef,
+  INpcType,
+} from "../../Api";
 import { useError } from "../../Errors";
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuLabel,
+  DropdownMenuTrigger,
+  toast,
+} from "../ui";
 import { ItemForm } from "../Items";
 import { NpcForm } from "../Inventory/NpcsSection";
 import { cn } from "../../lib/utils";
@@ -24,6 +39,8 @@ import {
 } from "./mentions";
 import { MentionKind } from "./MentionList";
 import { Important, IMPORTANT } from "./important";
+import AssistDialog, { ASSIST_KINDS } from "./AssistDialog";
+import { Highlight, highlightOf, linkHighlight } from "./assist";
 
 interface JournalEditorProps {
   synced: SyncedDoc;
@@ -62,7 +79,16 @@ const linksIn = (json: JSONContent): IMentionRef[] => {
 const toolButton =
   "flex h-9 min-w-[36px] items-center justify-center rounded-[7px] text-foreground-2 hover:bg-card";
 
-const Toolbar = ({ editor }: { editor: Editor }) => (
+/** Starts AI assist on the current highlight; `kind` null asks what to pull out. */
+type StartAssist = (kind: AssistKind | null) => void;
+
+const Toolbar = ({
+  editor,
+  onAssist,
+}: {
+  editor: Editor;
+  onAssist: StartAssist;
+}) => (
   <div className="hidden items-center gap-1 rounded-[10px] border border-border bg-secondary p-[5px] lg:flex">
     <button
       type="button"
@@ -128,11 +154,53 @@ const Toolbar = ({ editor }: { editor: Editor }) => (
     >
       # thing
     </button>
+    <span className="mx-[6px] h-[22px] w-px bg-border" />
+    <DropdownMenu>
+      <DropdownMenuTrigger
+        disabled={editor.state.selection.empty}
+        title={
+          editor.state.selection.empty
+            ? "Highlight some text to pull items, NPCs or places out of it"
+            : "Pull items, NPCs or places out of the highlighted text"
+        }
+        className={cn(
+          toolButton,
+          "gap-[6px] px-2 text-[13px] font-medium text-arcane-ink disabled:opacity-40",
+        )}
+      >
+        <Sparkles className="h-4 w-4" />
+        Assist
+      </DropdownMenuTrigger>
+      <DropdownMenuContent align="end" className="w-64">
+        <DropdownMenuLabel className="font-mono text-[11px] uppercase tracking-[0.1em] text-muted-foreground">
+          From the highlighted text
+        </DropdownMenuLabel>
+        {ASSIST_KINDS.map(({ kind, label, hint, Icon }) => (
+          <DropdownMenuItem
+            key={kind}
+            className="flex items-start gap-3 py-2"
+            onSelect={() => onAssist(kind)}
+          >
+            <Icon className="mt-[2px] h-4 w-4 shrink-0" />
+            <span className="flex flex-col">
+              <span className="font-medium">{label}</span>
+              <span className="text-[12px] text-muted-foreground">{hint}</span>
+            </span>
+          </DropdownMenuItem>
+        ))}
+      </DropdownMenuContent>
+    </DropdownMenu>
   </div>
 );
 
 /** On a phone: @ and # without hunting the keyboard, plus Done to drop it. */
-const AccessoryBar = ({ editor }: { editor: Editor }) => (
+const AccessoryBar = ({
+  editor,
+  onAssist,
+}: {
+  editor: Editor;
+  onAssist: StartAssist;
+}) => (
   <div className="fixed inset-x-0 bottom-0 z-50 flex items-center gap-[6px] border-t border-border bg-rail px-2 pb-[14px] pt-[6px] lg:hidden">
     <button
       type="button"
@@ -189,6 +257,16 @@ const AccessoryBar = ({ editor }: { editor: Editor }) => (
     </button>
     <button
       type="button"
+      aria-label="AI assist on the highlighted text"
+      disabled={editor.state.selection.empty}
+      className="h-11 w-11 rounded-[10px] text-arcane-ink disabled:opacity-40"
+      onMouseDown={(e) => e.preventDefault()}
+      onClick={() => onAssist(null)}
+    >
+      <Sparkles className="mx-auto h-4 w-4" />
+    </button>
+    <button
+      type="button"
       className="ml-auto min-h-11 rounded-[10px] px-3 text-[14px] font-semibold text-primary"
       onClick={() => editor.commands.blur()}
     >
@@ -213,6 +291,10 @@ const JournalEditor = ({
     range: Range;
   } | null>(null);
   const [focused, setFocused] = useState(false);
+  const [assist, setAssist] = useState<{
+    kind: AssistKind | null;
+    highlight: Highlight;
+  } | null>(null);
   const ctxRef = useRef<MentionContext>({
     gameId,
     token,
@@ -294,13 +376,45 @@ const JournalEditor = ({
       )
       .catch((e) => errors.setError(e));
 
+  const startAssist: StartAssist = (kind) => {
+    const highlight = editor && highlightOf(editor);
+    if (!highlight) {
+      toast({ description: "Highlight some text first." });
+      return;
+    }
+    setAssist({ kind, highlight });
+  };
+
+  /** Turns the saved records' names in the highlight into chips. */
+  const linkAssisted = (links: IAssistLink[], link: boolean) => {
+    const highlight = assist?.highlight;
+    setAssist(null);
+    if (!editor || !highlight || !link) return;
+    const linked = linkHighlight(editor, highlight, links);
+    if (linked < links.length)
+      toast({
+        description: `Linked ${linked} of ${links.length} in the text. Use @ or # for the rest.`,
+      });
+  };
+
   if (!editor) return null;
 
   return (
     <div className="flex flex-col gap-4">
-      <Toolbar editor={editor} />
+      <Toolbar editor={editor} onAssist={startAssist} />
       <EditorContent editor={editor} />
-      {focused && <AccessoryBar editor={editor} />}
+      {focused && <AccessoryBar editor={editor} onAssist={startAssist} />}
+      {assist && (
+        <AssistDialog
+          open
+          initialKind={assist.kind}
+          passage={assist.highlight}
+          gameId={gameId}
+          token={token}
+          onClose={() => setAssist(null)}
+          onSaved={linkAssisted}
+        />
+      )}
       {creating?.kind === "things" && (
         <ItemForm
           open

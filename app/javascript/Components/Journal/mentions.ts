@@ -30,13 +30,15 @@ const COMPENDIUM_TAB: Record<string, string> = {
   Spell: "spells",
 };
 
-/** Where a chip leads: the character sheet, the campaign's NPC, or the Compendium entry. */
+/** Where a chip leads: the character sheet, the campaign's NPC or place, or the Compendium entry. */
 const hrefFor = (
   { type, id }: Pick<IMentionRef, "type" | "id">,
   gameId?: number,
 ) => {
   if (type === "Character") return `/characters/${id}`;
   if (type === "Npc") return `/campaigns/${gameId}?section=npcs&npc=${id}`;
+  if (type === "Location")
+    return `/campaigns/${gameId}?section=locations&place=${id}`;
   return `/compendium/${COMPENDIUM_TAB[type]}?id=${id}`;
 };
 

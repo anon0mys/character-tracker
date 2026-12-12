@@ -50,6 +50,8 @@ Rails.application.routes.draw do
         resources :mentions, only: [:index]
         resources :journal_mentions, only: [:index]
         get :journal_important, to: "journal_important#index"
+        post :journal_assist, to: "journal_assist#create"
+        post "journal_assist/records", to: "journal_assist#records", as: :journal_assist_records
         resources :holdings, only: %i[index show create update destroy]
         resources :npcs, only: %i[index show create update]
         resources :locations, only: %i[index show create update destroy]
