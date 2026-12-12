@@ -48,6 +48,7 @@ Rails.application.routes.draw do
       resources :games, only: %i[index show create update destroy] do
         resources :journal_entries, only: %i[index show create update destroy] do
           post :merge, on: :collection
+          resources :photos, only: %i[show destroy], controller: "journal_entry_photos"
         end
         resources :mentions, only: [:index]
         resources :journal_mentions, only: [:index]

@@ -66,4 +66,26 @@ RSpec.describe JournalEntry do
       expect(entry.reload.compacted_through).to eq(3)
     end
   end
+
+  describe "#absorb_photos_from!" do
+    it "moves the other entry's photos after its own, in their order" do
+      keep = create(:journal_entry, game:)
+      other = create(:journal_entry, game:)
+      keep.photos.create!(position: 0, page_number: 1, content_type: "image/png", data: "a")
+      other.photos.create!(position: 1, page_number: 3, content_type: "image/png", data: "c")
+      other.photos.create!(position: 0, page_number: 2, content_type: "image/png", data: "b")
+
+      keep.absorb_photos_from!(other)
+
+      expect(keep.photos.map { |photo| [photo.position, photo.data] }).to eq([[0, "a"], [1, "b"], [2, "c"]])
+      expect(other.photos.reload).to be_empty
+    end
+
+    it "lets its photos go when the entry is deleted" do
+      entry = create(:journal_entry, game:)
+      entry.photos.create!(position: 0, content_type: "image/png", data: "a")
+
+      expect { entry.destroy! }.to change(JournalEntryPhoto, :count).by(-1)
+    end
+  end
 end

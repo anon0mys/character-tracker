@@ -1,7 +1,7 @@
 # Photographed notebook pages becoming journal entries. Pages go in, a
 # background job (TranscribeJournalPagesJob) has Claude read them into draft
 # entries, the person reviews and edits the drafts, and confirming writes them
-# into the campaign's journal and deletes the photos.
+# into the campaign's journal and moves each photo onto the entries it holds.
 #
 #   transcribing -> ready -> done
 #        |  ^
@@ -54,14 +54,16 @@ class JournalPageImport < ApplicationRecord
   end
 
   # Writes the drafts into the journal, oldest first, with @/# links and the
-  # editor's Yjs state, then forgets the photos. Every draft needs a real date.
-  # Returns the new JournalEntry records.
+  # editor's Yjs state, and keeps each page photo on the entries it holds
+  # (keep_photos). Every draft needs a real date. Returns the new JournalEntry
+  # records.
   def confirm!
     raise NotReady, "This import isn't ready to add yet" unless ready?
 
     drafts = entries.map { |entry| draft_for(entry) }.sort_by { |draft| draft[:played_on] }
     transaction do
       created = write_entries(drafts)
+      keep_photos(drafts.zip(created))
       pages.delete_all
       update!(status: "done")
       created
@@ -81,9 +83,36 @@ class JournalPageImport < ApplicationRecord
     end
   end
 
+  # Copies each page photo onto the entries that came from it (page_owners).
+  def keep_photos(drafts_and_entries)
+    owners = page_owners(drafts_and_entries)
+    pages.each.with_index(1) do |page, number|
+      owners[number].uniq.each do |entry|
+        entry.photos.create!(position: entry.photos.size, page_number: number,
+          content_type: page.content_type, data: page.data)
+      end
+    end
+  end
+
+  # Page number => the entries it holds. A page no draft claims goes with the
+  # page before it (or after it, for the first pages), so nothing the person
+  # photographed is lost; if no draft names any page, every entry gets them all.
+  def page_owners(drafts_and_entries)
+    claimed = Hash.new { |hash, key| hash[key] = [] }
+    drafts_and_entries.each { |draft, entry| draft[:pages].each { |number| claimed[number] << entry } }
+    return Hash.new(drafts_and_entries.map(&:last)) if claimed.empty?
+
+    numbers = (1..pages.size).to_a
+    numbers.index_with do |number|
+      nearest = numbers.select { |n| claimed.key?(n) }.min_by { |n| [n > number ? 1 : 0, (n - number).abs] }
+      claimed[nearest]
+    end
+  end
+
   def draft_for(entry)
     played_on = Date.iso8601(entry["played_on"].to_s)
-    { played_on:, title: entry["title"].to_s.strip.presence, body: entry["body"].to_s }
+    { played_on:, title: entry["title"].to_s.strip.presence, body: entry["body"].to_s,
+      pages: Array(entry["pages"]).map(&:to_i).select { |number| number.between?(1, pages.size) }.uniq.sort }
   rescue Date::Error
     errors.add(:base, "Every entry needs a date (\"#{entry['title'].presence || 'Untitled'}\" has none)")
     raise ActiveRecord::RecordInvalid, self
