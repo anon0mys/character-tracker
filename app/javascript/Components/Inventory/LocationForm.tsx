@@ -16,6 +16,7 @@ import {
   SelectValue,
 } from "../ui";
 import { descendantIds, locationTree } from "./locations";
+import { RollNameButton, onePlace } from "../Names";
 
 const TOP_LEVEL = "top";
 const capitalize = (s: string) => s.charAt(0).toUpperCase() + s.slice(1);
@@ -61,11 +62,22 @@ const LocationForm = ({
         >
           <div className="flex flex-col gap-2">
             <Label htmlFor="location-name">Name</Label>
-            <Input
-              id="location-name"
-              value={draft.name ?? ""}
-              onChange={(e) => setDraft({ ...draft, name: e.target.value })}
-            />
+            <div className="flex gap-2">
+              <Input
+                id="location-name"
+                value={draft.name ?? ""}
+                onChange={(e) => setDraft({ ...draft, name: e.target.value })}
+              />
+              <RollNameButton
+                label="Roll a random place name"
+                onRoll={() =>
+                  setDraft({
+                    ...draft,
+                    name: onePlace(draft.location_type ?? "zone"),
+                  })
+                }
+              />
+            </div>
           </div>
           <div className="grid grid-cols-2 gap-3">
             <div className="flex flex-col gap-2">

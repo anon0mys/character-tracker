@@ -57,6 +57,7 @@ Rails.application.routes.draw do
         post "journal_assist/records", to: "journal_assist#records", as: :journal_assist_records
         resources :holdings, only: %i[index show create update destroy]
         resources :npcs, only: %i[index show create update]
+        resources :name_ideas, only: [:create]
         resources :locations, only: %i[index show create update destroy]
         resources :members, only: %i[index update destroy], controller: "game_members"
         resources :invites, only: %i[index create destroy], controller: "game_invites"
