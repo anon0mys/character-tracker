@@ -40,6 +40,18 @@ class JournalEntry < ApplicationRecord
     end
   end
 
+  # Swaps in a whole new document (a merge). Its seq jumps past every seq a
+  # client could hold, so a stale editor's snapshot can't overwrite it; open
+  # editors are told to reload (JournalEntryMerge).
+  def replace_document!(body:, state:)
+    with_lock do
+      next_seq = update_seq + 1
+      journal_entry_updates.delete_all
+      update!(body:, ydoc_state: state, update_seq: next_seq, compacted_through: next_seq)
+      JournalMentionSync.call(self)
+    end
+  end
+
   # Updates a joining client still needs on top of the snapshot.
   def pending_updates
     journal_entry_updates.where("seq > ?", compacted_through).order(:seq)
