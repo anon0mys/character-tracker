@@ -17,6 +17,7 @@ const GROUPS: { type: MentionableType; label: string }[] = [
   { type: "Spell", label: "Spells" },
   { type: "Monster", label: "Monsters" },
   { type: "Item", label: "Items" },
+  { type: "LoreEntry", label: "Lore" },
 ];
 
 interface MentionListProps {

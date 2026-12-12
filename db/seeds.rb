@@ -33,6 +33,9 @@ end
 require Rails.root.join("lib/seeds/rule_seeder")
 Seeds::RuleSeeder.call
 
+require Rails.root.join("lib/seeds/lore_seeder")
+Seeds::LoreSeeder.call
+
 if Rails.env.development? && !AdminUser.exists?(email: "admin@example.com")
   AdminUser.create!(
     email: "admin@example.com",
