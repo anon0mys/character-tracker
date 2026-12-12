@@ -40,7 +40,7 @@ import {
 import { MentionKind } from "./MentionList";
 import { Important, IMPORTANT } from "./important";
 import AssistDialog, { ASSIST_KINDS } from "./AssistDialog";
-import { Highlight, highlightOf, linkHighlight } from "./assist";
+import { Highlight, highlightOf, linkHighlight, wholeEntryOf } from "./assist";
 
 interface JournalEditorProps {
   synced: SyncedDoc;
@@ -79,7 +79,10 @@ const linksIn = (json: JSONContent): IMentionRef[] => {
 const toolButton =
   "flex h-9 min-w-[36px] items-center justify-center rounded-[7px] text-foreground-2 hover:bg-card";
 
-/** Starts AI assist on the current highlight; `kind` null asks what to pull out. */
+/**
+ * Starts AI assist on the current highlight; `kind` null asks what to pull
+ * out. With nothing highlighted, lore is drafted from the whole entry.
+ */
 type StartAssist = (kind: AssistKind | null) => void;
 
 const Toolbar = ({
@@ -157,11 +160,10 @@ const Toolbar = ({
     <span className="mx-[6px] h-[22px] w-px bg-border" />
     <DropdownMenu>
       <DropdownMenuTrigger
-        disabled={editor.state.selection.empty}
         title={
           editor.state.selection.empty
-            ? "Highlight some text to pull items, NPCs or places out of it"
-            : "Pull items, NPCs or places out of the highlighted text"
+            ? "Turn this entry into lore, or highlight text to pull out items, NPCs or places"
+            : "Pull items, NPCs, places or lore out of the highlighted text"
         }
         className={cn(
           toolButton,
@@ -173,21 +175,32 @@ const Toolbar = ({
       </DropdownMenuTrigger>
       <DropdownMenuContent align="end" className="w-64">
         <DropdownMenuLabel className="font-mono text-[11px] uppercase tracking-[0.1em] text-muted-foreground">
-          From the highlighted text
+          {editor.state.selection.empty
+            ? "Highlight text for items, NPCs, places"
+            : "From the highlighted text"}
         </DropdownMenuLabel>
-        {ASSIST_KINDS.map(({ kind, label, hint, Icon }) => (
-          <DropdownMenuItem
-            key={kind}
-            className="flex items-start gap-3 py-2"
-            onSelect={() => onAssist(kind)}
-          >
-            <Icon className="mt-[2px] h-4 w-4 shrink-0" />
-            <span className="flex flex-col">
-              <span className="font-medium">{label}</span>
-              <span className="text-[12px] text-muted-foreground">{hint}</span>
-            </span>
-          </DropdownMenuItem>
-        ))}
+        {ASSIST_KINDS.map(({ kind, label, hint, Icon }) => {
+          // Lore can come from the whole entry; the rest need a highlight.
+          const whole = kind === "lore" && editor.state.selection.empty;
+          return (
+            <DropdownMenuItem
+              key={kind}
+              disabled={kind !== "lore" && editor.state.selection.empty}
+              className="flex items-start gap-3 py-2"
+              onSelect={() => onAssist(kind)}
+            >
+              <Icon className="mt-[2px] h-4 w-4 shrink-0" />
+              <span className="flex flex-col">
+                <span className="font-medium">
+                  {whole ? "Turn this entry into lore" : label}
+                </span>
+                <span className="text-[12px] text-muted-foreground">
+                  {hint}
+                </span>
+              </span>
+            </DropdownMenuItem>
+          );
+        })}
       </DropdownMenuContent>
     </DropdownMenu>
   </div>
@@ -257,9 +270,12 @@ const AccessoryBar = ({
     </button>
     <button
       type="button"
-      aria-label="AI assist on the highlighted text"
-      disabled={editor.state.selection.empty}
-      className="h-11 w-11 rounded-[10px] text-arcane-ink disabled:opacity-40"
+      aria-label={
+        editor.state.selection.empty
+          ? "Turn this entry into lore"
+          : "AI assist on the highlighted text"
+      }
+      className="h-11 w-11 rounded-[10px] text-arcane-ink"
       onMouseDown={(e) => e.preventDefault()}
       onClick={() => onAssist(null)}
     >
@@ -377,12 +393,23 @@ const JournalEditor = ({
       .catch((e) => errors.setError(e));
 
   const startAssist: StartAssist = (kind) => {
-    const highlight = editor && highlightOf(editor);
-    if (!highlight) {
-      toast({ description: "Highlight some text first." });
+    if (!editor) return;
+    const highlight = highlightOf(editor);
+    if (highlight) {
+      setAssist({ kind, highlight });
       return;
     }
-    setAssist({ kind, highlight });
+    // Nothing highlighted: lore can still be drafted from the whole entry.
+    const whole =
+      kind === null || kind === "lore" ? wholeEntryOf(editor) : null;
+    if (whole) setAssist({ kind: "lore", highlight: whole });
+    else
+      toast({
+        description:
+          kind === null || kind === "lore"
+            ? "Write something in the entry first."
+            : "Highlight some text first.",
+      });
   };
 
   /** Turns the saved records' names in the highlight into chips. */

@@ -52,6 +52,7 @@ Rails.application.routes.draw do
           resources :photos, only: %i[show create destroy], controller: "journal_entry_photos"
         end
         resources :mentions, only: [:index]
+        resources :lore_entries, only: %i[create update destroy], path: "lore", controller: "game_lore_entries"
         resources :journal_mentions, only: [:index]
         get :journal_important, to: "journal_important#index"
         post :journal_assist, to: "journal_assist#create"

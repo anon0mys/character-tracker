@@ -1,28 +1,35 @@
 module Api
   module V1
-    # Every lore entry, in reading order. Like the rules, there are under a
-    # hundred, so the client takes them all and searches locally. `links`
-    # resolves the monster and spell links in the bodies to compendium ids.
+    # Every lore entry, in reading order: the shipped lore, then (with
+    # ?game_id=) that campaign's homebrew. There are about a hundred, so the
+    # client takes them all and searches locally. `links` resolves the monster
+    # and spell links in the bodies to compendium ids.
     class LoreEntriesController < ApiController
-      FIELDS = %i[id name slug category position summary aliases body source].freeze
+      FIELDS = %i[id name slug category position summary aliases body source game_id].freeze
 
       before_action :authenticate_user!
 
       def index
-        entries = LoreEntry.order(:position)
+        game = current_user.games.find(params[:game_id]) if params[:game_id].present?
+        entries = LoreEntry.visible_to(game).order(:position, :name)
         render json: { data: entries.as_json(only: FIELDS), links: links(entries) }
       end
 
       private
 
-      # { "monster:pit-fiend" => 12, "spell:plane shift" => 40 }; a link to a
+      # { "monster:pit-fiend" => 12, "spell:plane shift" => 40, "item:bag of holding" => 7 }; a link to a
       # record that isn't in the compendium is left out and shows as text.
       def links(entries)
         targets = entries.flat_map(&:links).group_by(&:first).transform_values { |pairs| pairs.map(&:last).uniq }
         monsters = Monster.where(slug: targets["monster"] || []).pluck(:slug, :id)
-        spells = Spell.where("LOWER(name) IN (?)", (targets["spell"] || []).map(&:downcase)).pluck(:name, :id)
         monsters.to_h.transform_keys { |slug| "monster:#{slug}" }
-                .merge(spells.to_h.transform_keys { |name| "spell:#{name.downcase}" })
+                .merge(named(Spell, "spell", targets), named(Item.where(homebrew: false), "item", targets))
+      end
+
+      # Spells and items are linked by name: { "spell:plane shift" => 40 }.
+      def named(scope, kind, targets)
+        names = (targets[kind] || []).map(&:downcase)
+        scope.where("LOWER(name) IN (?)", names).pluck(:name, :id).to_h.transform_keys { |name| "#{kind}:#{name.downcase}" }
       end
     end
   end

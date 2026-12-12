@@ -38,6 +38,19 @@ const highlightOf = (editor: Editor): Highlight | null => {
   return { text, context, from, to, size };
 };
 
+/**
+ * The whole entry as one passage, for drafting lore from an entry with
+ * nothing highlighted. Its "highlight" spans the document, so the saved
+ * entries' names get linked wherever they first appear.
+ */
+const wholeEntryOf = (editor: Editor): Highlight | null => {
+  const { doc } = editor.state;
+  const size = doc.content.size;
+  const text = doc.textBetween(0, size, "\n", leafText).trim();
+  if (!text) return null;
+  return { text, context: "", from: 0, to: size, size };
+};
+
 const WORD = /[\p{L}\p{N}]/u;
 
 /**
@@ -129,5 +142,5 @@ const linkHighlight = (
   return linked;
 };
 
-export { highlightOf, linkHighlight, findPhrase };
+export { highlightOf, wholeEntryOf, linkHighlight, findPhrase };
 export type { Highlight };

@@ -1,6 +1,7 @@
 module Seeds
   # Loads the compendium's Lore from lib/seeds/lore/*.md. Idempotent: matches
-  # on slug, and removes entries that are no longer in the files.
+  # on slug, and removes entries that are no longer in the files. Campaigns'
+  # homebrew lore is never touched.
   #
   # Each file is one category:
   #
@@ -28,10 +29,10 @@ module Seeds
 
     def call
       slugs = entries.each_with_index.map do |entry, position|
-        LoreEntry.find_or_initialize_by(slug: entry[:slug]).update!(**entry, position:, source: SOURCE)
+        LoreEntry.core.find_or_initialize_by(slug: entry[:slug]).update!(**entry, position:, source: SOURCE)
         entry[:slug]
       end
-      LoreEntry.where.not(slug: slugs).delete_all
+      LoreEntry.core.where.not(slug: slugs).delete_all
       slugs.size
     end
 

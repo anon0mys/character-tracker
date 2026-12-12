@@ -408,9 +408,11 @@ interface ILoreEntryType {
   aliases: string;
   body: string;
   source?: string | null;
+  /** Set on a campaign's homebrew lore; null for the shipped lore. */
+  game_id?: number | null;
 }
 
-/** GET /lore resolves the bodies' monster and spell links: "monster:pit-fiend" → id. */
+/** GET /lore resolves the bodies' monster, spell and item links: "monster:pit-fiend" → id. */
 type LoreLinks = Record<string, number>;
 
 interface ISpellType {
@@ -453,7 +455,7 @@ interface IMentionResult extends IMentionRef {
 }
 
 /** What AI assist can pull out of a highlighted journal passage. */
-type AssistKind = "items" | "npcs" | "locations";
+type AssistKind = "items" | "npcs" | "locations" | "lore";
 
 interface IAssistPlace {
   id: number;
@@ -482,7 +484,11 @@ interface IAssistDraft {
   // locations
   location_type?: string;
   inside?: IAssistPlace | null;
-  /** The Compendium item, NPC or place of the same name, if there is one. */
+  // lore (description is the entry's markdown text)
+  category?: string;
+  summary?: string;
+  aliases?: string;
+  /** The Compendium item, NPC, place or lore entry of the same name, if there is one. */
   existing: (IAssistPlace & Partial<IItemType>) | null;
 }
 
@@ -491,6 +497,8 @@ interface IAssistResult {
   options: {
     people: (IAssistPlace & { type: "Character" | "Npc" })[];
     places: IAssistPlace[];
+    /** Lore categories the campaign already uses (shipped and homebrew). */
+    lore_categories?: string[];
   };
 }
 
