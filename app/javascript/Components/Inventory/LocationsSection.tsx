@@ -12,6 +12,8 @@ import MentionedInJournal from "../Journal/MentionedInJournal";
 import { PHONE_TAKEOVER } from "../Shared/recordPanel";
 import HoldingDetail from "./HoldingDetail";
 import LocationForm from "./LocationForm";
+import { Dices } from "lucide-react";
+import { NameGenerator } from "../Names";
 import MoveHolding from "./MoveHolding";
 import { STATUS_CHIP, heldBy, isGone } from "./holdings";
 import { breadcrumb, childrenOf, searchTree } from "./locations";
@@ -36,6 +38,7 @@ const LocationsSection = ({ gameId }: { gameId: number }) => {
   const [editing, setEditing] = useState<Partial<ILocationType> | null>(null);
   const [deleting, setDeleting] = useState(false);
   const [storing, setStoring] = useState(false);
+  const [naming, setNaming] = useState(false);
   // The open place, and a holding in it (plus its Move step), live in the
   // URL: ?place=4&holding=12&move=1. With none chosen, the tab shows just
   // the list.
@@ -165,6 +168,15 @@ const LocationsSection = ({ gameId }: { gameId: number }) => {
             className="min-h-11 rounded-[10px] bg-primary px-[14px] text-[14px] font-semibold text-primary-foreground"
           >
             Add place
+          </button>
+          <button
+            type="button"
+            onClick={() => setNaming(true)}
+            aria-label="Name generator"
+            title="Name generator"
+            className="flex min-h-11 min-w-11 items-center justify-center rounded-[10px] border border-border-strong bg-secondary text-foreground-2"
+          >
+            <Dices className="h-[18px] w-[18px]" aria-hidden />
           </button>
         </div>
         {rows.map(({ location: l, depth }) => (
@@ -403,6 +415,16 @@ const LocationsSection = ({ gameId }: { gameId: number }) => {
         </section>
       )}
 
+      <NameGenerator
+        gameId={gameId}
+        open={naming}
+        initialKind="places"
+        onClose={() => setNaming(false)}
+        onCreated={(_, id) => {
+          select(id);
+          loadLocations();
+        }}
+      />
       <LocationForm
         location={editing}
         locations={locations}

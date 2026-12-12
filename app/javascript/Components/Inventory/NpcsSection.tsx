@@ -28,6 +28,8 @@ import MoveHolding from "./MoveHolding";
 import { STATUS_CHIP, heldBy, isGone } from "./holdings";
 import { locationTree } from "./locations";
 import { useCampaignHoldings } from "./useCampaignHoldings";
+import { Dices } from "lucide-react";
+import { NameGenerator, RollNameButton, oneName } from "../Names";
 
 const NO_CLASS = "none";
 const NO_LOCATION = "none";
@@ -67,11 +69,21 @@ const NpcForm = ({
         >
           <div className="flex flex-col gap-2">
             <Label htmlFor="npc-name">Name</Label>
-            <Input
-              id="npc-name"
-              value={draft.name ?? ""}
-              onChange={(e) => setDraft({ ...draft, name: e.target.value })}
-            />
+            <div className="flex gap-2">
+              <Input
+                id="npc-name"
+                value={draft.name ?? ""}
+                onChange={(e) => setDraft({ ...draft, name: e.target.value })}
+              />
+              <RollNameButton
+                label={
+                  draft.race
+                    ? `Roll a random ${draft.race} name`
+                    : "Roll a random name"
+                }
+                onRoll={() => setDraft({ ...draft, name: oneName(draft.race) })}
+              />
+            </div>
           </div>
           <div className="grid grid-cols-2 gap-3">
             <div className="flex flex-col gap-2">
@@ -173,6 +185,7 @@ const NpcsSection = ({ gameId }: { gameId: number }) => {
   const [query, setQuery] = useState("");
   const [editing, setEditing] = useState<Partial<INpcType> | null>(null);
   const [giving, setGiving] = useState(false);
+  const [naming, setNaming] = useState(false);
   // The open NPC, and a holding they carry (plus its Move step), live in the
   // URL: ?npc=5&holding=12&move=1 (journal chips link to ?npc=). With none
   // chosen, the tab shows just the list.
@@ -274,6 +287,15 @@ const NpcsSection = ({ gameId }: { gameId: number }) => {
             className="min-h-11 rounded-[10px] bg-primary px-[14px] text-[14px] font-semibold text-primary-foreground"
           >
             Add NPC
+          </button>
+          <button
+            type="button"
+            onClick={() => setNaming(true)}
+            aria-label="Name generator"
+            title="Name generator"
+            className="flex min-h-11 min-w-11 items-center justify-center rounded-[10px] border border-border-strong bg-secondary text-foreground-2"
+          >
+            <Dices className="h-[18px] w-[18px]" aria-hidden />
           </button>
         </div>
         {visible.map((n) => (
@@ -470,6 +492,16 @@ const NpcsSection = ({ gameId }: { gameId: number }) => {
         open={editing !== null}
         onClose={() => setEditing(null)}
         onSave={save}
+      />
+      <NameGenerator
+        gameId={gameId}
+        open={naming}
+        initialKind="people"
+        onClose={() => setNaming(false)}
+        onCreated={(_, id) => {
+          view.open(npcView(id));
+          loadNpcs();
+        }}
       />
       {npc && (
         <AddHolding

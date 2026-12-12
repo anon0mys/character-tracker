@@ -604,6 +604,18 @@ interface IJournalPageImport {
   updated_at: string;
 }
 
+/** POST /games/:id/name_ideas: Claude's names for the name generator. */
+type NameIdeaKind = "people" | "places";
+
+interface INameIdea {
+  name: string;
+  note: string | null;
+}
+
+interface INameIdeasResult {
+  names: INameIdea[];
+}
+
 interface IPaginationType {
   data: any[];
   pages: number;
@@ -645,6 +657,9 @@ export type {
   ISpellType,
   ISpellListType,
   IPaginationType,
+  NameIdeaKind,
+  INameIdea,
+  INameIdeasResult,
   MentionableType,
   IMentionRef,
   AssistKind,
