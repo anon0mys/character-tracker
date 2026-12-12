@@ -1,3 +1,4 @@
+import { DeleteEntriesDialog, MergeEntriesDialog } from "./EntryActionDialogs";
 import EntryPhotos from "./EntryPhotos";
 import JournalEditor from "./JournalEditor";
 import MentionedInJournal from "./MentionedInJournal";
@@ -12,6 +13,8 @@ import {
 } from "./useJournalPresence";
 
 export {
+  DeleteEntriesDialog,
+  MergeEntriesDialog,
   EntryPhotos,
   JournalEditor,
   MentionedInJournal,

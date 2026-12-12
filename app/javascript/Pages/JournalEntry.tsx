@@ -1,6 +1,6 @@
-import React, { useEffect, useMemo, useState } from "react";
+import React, { useEffect, useMemo, useRef, useState } from "react";
 import { Link, useNavigate, useParams } from "react-router-dom";
-import { ChevronLeft } from "lucide-react";
+import { ChevronLeft, Trash2 } from "lucide-react";
 import { Awareness } from "y-protocols/awareness";
 import { Client, ICharacterType, IJournalEntry, IMentionRef } from "../Api";
 import { useAuth } from "../Auth";
@@ -8,12 +8,14 @@ import { useGame } from "../Contexts";
 import { useError } from "../Errors";
 import { initials } from "../Components/Shell";
 import {
+  DeleteEntriesDialog,
   EntryPhotos,
   JournalEditor,
   useJournalPresencePing,
   useJournalSync,
 } from "../Components/Journal";
 import { hrefFor, missingSet, refKey } from "../Components/Journal/mentions";
+import { toast } from "../Components/ui";
 import { cn } from "../lib/utils";
 import { useBreadcrumbLabel, useUpLink } from "../Components/Shell/breadcrumbs";
 
@@ -109,7 +111,10 @@ const JournalEntry = () => {
   const [title, setTitle] = useState("");
   const [mine, setMine] = useState<ICharacterType | null>(null);
   const [links, setLinks] = useState<IMentionRef[]>([]);
-  const { synced, status } = useJournalSync(Number(entryId), token);
+  const { synced, status, gone } = useJournalSync(Number(entryId), token);
+  const [deleting, setDeleting] = useState(false);
+  /** Set once this page deleted the entry itself, so "gone" isn't news. */
+  const leaving = useRef(false);
   const writers = useWriters(synced?.awareness);
 
   const name = mine?.name ?? auth.user?.email.split("@")[0] ?? "Someone";
@@ -159,8 +164,28 @@ const JournalEntry = () => {
       .then((r) => setEntry(r.data))
       .catch((e) => errors.setError(e));
 
+  // Someone deleted this entry, or merged it into another, while it was open.
+  useEffect(() => {
+    if (!gone || leaving.current || deleting) return;
+    if (gone.mergedInto) {
+      toast({ title: "This entry was merged into another one" });
+      navigate(`/campaigns/${gameId}/journal/${gone.mergedInto}`, {
+        replace: true,
+      });
+    } else {
+      toast({ title: "This entry was deleted" });
+      navigate(`/campaigns/${gameId}`, { replace: true });
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [gone]);
+
   const goUp = useUpLink(`/campaigns/${gameId}`);
   if (!entry) return null;
+
+  const deleted = () => {
+    leaving.current = true;
+    navigate(`/campaigns/${gameId}`, { replace: true });
+  };
 
   const missing = missingSet(entry?.missing_mentions);
   const isPerson = (l: IMentionRef) =>
@@ -216,8 +241,27 @@ const JournalEntry = () => {
               </span>
             ))}
           </div>
+          <button
+            type="button"
+            onClick={() => setDeleting(true)}
+            aria-label="Delete entry"
+            title="Delete entry"
+            className="flex h-11 w-11 items-center justify-center rounded-[10px] border border-border text-foreground-2 hover:border-harm hover:text-harm lg:w-auto lg:gap-[7px] lg:px-3"
+          >
+            <Trash2 className="h-4 w-4" />
+            <span className="hidden text-[13px] font-medium lg:inline">
+              Delete
+            </span>
+          </button>
         </div>
       </div>
+      <DeleteEntriesDialog
+        gameId={gameId}
+        entries={[entry]}
+        open={deleting}
+        setOpen={setDeleting}
+        onDeleted={deleted}
+      />
 
       <div className="flex flex-col gap-5 lg:flex-row">
         <article className="flex min-w-0 flex-grow flex-col gap-4 lg:rounded-[14px] lg:border lg:border-border lg:bg-card lg:px-[34px] lg:py-[26px]">

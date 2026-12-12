@@ -5,7 +5,7 @@ import {
   useParams,
   useSearchParams,
 } from "react-router-dom";
-import { Camera, ChevronLeft, Plus } from "lucide-react";
+import { Camera, Check, ChevronLeft, Plus } from "lucide-react";
 import {
   Client,
   ICharacterType,
@@ -20,6 +20,8 @@ import { useError } from "../Errors";
 import { GameForm, MembersDialog } from "../Components/Games";
 import { initials } from "../Components/Shell";
 import {
+  DeleteEntriesDialog,
+  MergeEntriesDialog,
   PageImportDialog,
   RichPreview,
   SearchSnippet,
@@ -83,71 +85,113 @@ const plainText = (node: IRichNode | null | undefined): string =>
         )
         .join(""));
 
+const ENTRY_CARD =
+  "flex rounded-[14px] border bg-card p-[14px] text-left text-foreground hover:border-border-strong lg:px-[18px] lg:py-4";
+
 const EntryCard = ({
   entry,
   gameId,
   writers,
+  selection,
 }: {
   entry: IJournalEntry;
   gameId: number;
   writers: string[];
-}) => (
-  <Link
-    to={`/campaigns/${gameId}/journal/${entry.id}`}
-    className={cn(
-      "flex flex-col gap-2 rounded-[14px] border bg-card p-[14px] text-foreground hover:border-border-strong lg:flex-row lg:gap-[18px] lg:px-[18px] lg:py-4",
-      writers.length > 0 ? "border-border-strong" : "border-border",
-    )}
-  >
-    <div className="flex items-center gap-2 lg:w-16 lg:flex-shrink-0 lg:flex-col lg:items-start lg:gap-[2px]">
-      <span className="hidden font-mono text-[9.5px] uppercase tracking-[0.1em] text-muted-foreground lg:block">
-        Entry
-      </span>
-      <span className="font-mono text-[13px] font-semibold lg:text-[26px] lg:leading-none">
-        {entry.number}
-      </span>
-      <span className="font-mono text-[11.5px] text-muted-foreground lg:hidden">
-        {entry.played_on}
-      </span>
-    </div>
-    <div className="flex min-w-0 flex-grow flex-col gap-[6px]">
-      <div className="flex items-baseline gap-[10px]">
-        <span className="font-display text-[19px] font-semibold">
-          {entry.title || "Untitled"}
+  /** While choosing entries to merge or delete, the card toggles instead. */
+  selection?: { selected: boolean; toggle: () => void };
+}) => {
+  const body = (
+    <div className="flex min-w-0 flex-grow flex-col gap-2 lg:flex-row lg:gap-[18px]">
+      <div className="flex items-center gap-2 lg:w-16 lg:flex-shrink-0 lg:flex-col lg:items-start lg:gap-[2px]">
+        <span className="hidden font-mono text-[9.5px] uppercase tracking-[0.1em] text-muted-foreground lg:block">
+          Entry
         </span>
-        <span className="hidden font-mono text-[12px] text-muted-foreground lg:inline">
+        <span className="font-mono text-[13px] font-semibold lg:text-[26px] lg:leading-none">
+          {entry.number}
+        </span>
+        <span className="font-mono text-[11.5px] text-muted-foreground lg:hidden">
           {entry.played_on}
         </span>
       </div>
-      {entry.snippet ? (
-        <p className="line-clamp-3 text-[13.5px] leading-[1.6] text-foreground-2">
-          <SearchSnippet text={entry.snippet} />
-        </p>
-      ) : (
-        entry.preview && (
-          <p className="line-clamp-2 text-[13.5px] leading-[1.6] text-foreground-2">
-            <RichPreview
-              node={entry.preview}
-              missing={missingSet(entry.missing_mentions)}
-            />
+      <div className="flex min-w-0 flex-grow flex-col gap-[6px]">
+        <div className="flex items-baseline gap-[10px]">
+          <span className="font-display text-[19px] font-semibold">
+            {entry.title || "Untitled"}
+          </span>
+          <span className="hidden font-mono text-[12px] text-muted-foreground lg:inline">
+            {entry.played_on}
+          </span>
+        </div>
+        {entry.snippet ? (
+          <p className="line-clamp-3 text-[13.5px] leading-[1.6] text-foreground-2">
+            <SearchSnippet text={entry.snippet} />
           </p>
-        )
-      )}
-    </div>
-    <div className="flex flex-shrink-0 items-center gap-2 lg:flex-col lg:items-end">
-      {writers.length > 0 && (
-        <span className="flex items-center gap-[6px] text-[12px] font-medium text-vitality-ink">
-          <span className="h-2 w-2 rounded-full bg-vitality" />
-          {writers.join(", ")} {writers.length === 1 ? "is" : "are"} writing
+        ) : (
+          entry.preview && (
+            <p className="line-clamp-2 text-[13.5px] leading-[1.6] text-foreground-2">
+              <RichPreview
+                node={entry.preview}
+                missing={missingSet(entry.missing_mentions)}
+              />
+            </p>
+          )
+        )}
+      </div>
+      <div className="flex flex-shrink-0 items-center gap-2 lg:flex-col lg:items-end">
+        {writers.length > 0 && (
+          <span className="flex items-center gap-[6px] text-[12px] font-medium text-vitality-ink">
+            <span className="h-2 w-2 rounded-full bg-vitality" />
+            {writers.join(", ")} {writers.length === 1 ? "is" : "are"} writing
+          </span>
+        )}
+        <span className="ml-auto font-mono text-[12px] text-muted-foreground lg:ml-0">
+          {entry.mention_count ?? 0}{" "}
+          {entry.mention_count === 1 ? "link" : "links"}
         </span>
-      )}
-      <span className="ml-auto font-mono text-[12px] text-muted-foreground lg:ml-0">
-        {entry.mention_count ?? 0}{" "}
-        {entry.mention_count === 1 ? "link" : "links"}
-      </span>
+      </div>
     </div>
-  </Link>
-);
+  );
+  if (selection)
+    return (
+      <button
+        type="button"
+        role="checkbox"
+        aria-checked={selection.selected}
+        onClick={selection.toggle}
+        className={cn(
+          ENTRY_CARD,
+          "items-start gap-3 lg:gap-4",
+          selection.selected
+            ? "border-primary bg-secondary hover:border-primary"
+            : "border-border",
+        )}
+      >
+        <span
+          aria-hidden
+          className={cn(
+            "mt-[2px] flex h-[22px] w-[22px] flex-shrink-0 items-center justify-center rounded-[6px] border-2",
+            selection.selected
+              ? "border-primary bg-primary text-primary-foreground"
+              : "border-border-strong bg-card",
+          )}
+        >
+          {selection.selected && <Check className="h-[14px] w-[14px]" />}
+        </span>
+        {body}
+      </button>
+    );
+  return (
+    <Link
+      to={`/campaigns/${gameId}/journal/${entry.id}`}
+      className={cn(
+        ENTRY_CARD,
+        writers.length > 0 ? "border-border-strong" : "border-border",
+      )}
+    >
+      {body}
+    </Link>
+  );
+};
 
 const PartyPanel = ({
   party,
@@ -220,6 +264,9 @@ const Campaign = () => {
   );
   const token = auth.getToken();
   const writing = useJournalPresence(game?.id, token);
+  /** Ids of entries picked to merge or delete; null when not picking. */
+  const [picked, setPicked] = useState<Set<number> | null>(null);
+  const [action, setAction] = useState<"merge" | "delete" | null>(null);
 
   useEffect(() => {
     if (!id) return;
@@ -302,8 +349,40 @@ const Campaign = () => {
         setCurrentGame(r.data);
       });
 
+  const togglePicked = (entryId: number) =>
+    setPicked((current) => {
+      const next = new Set(current);
+      if (next.has(entryId)) next.delete(entryId);
+      else next.add(entryId);
+      return next;
+    });
+
+  const finishAction = () => {
+    setPicked(null);
+    loadEntries();
+  };
+
   const goUp = useUpLink("/dashboard");
   if (!game?.id) return null;
+
+  const pickedEntries = picked
+    ? entries.filter((entry) => picked.has(entry.id))
+    : [];
+  const selectButton = (className: string) =>
+    entries.length > 0 && (
+      <button
+        type="button"
+        aria-pressed={picked !== null}
+        onClick={() => setPicked(picked ? null : new Set())}
+        className={cn(
+          "min-h-11 rounded-[10px] border border-border-strong px-4 text-[14px] font-medium",
+          picked ? "bg-card" : "bg-secondary",
+          className,
+        )}
+      >
+        {picked ? "Done" : "Select"}
+      </button>
+    );
 
   const visible =
     searching && results
@@ -462,14 +541,17 @@ const Campaign = () => {
             <label htmlFor="journal-q-phone" className="sr-only">
               Search the journal
             </label>
-            <input
-              id="journal-q-phone"
-              type="search"
-              placeholder="Search the journal"
-              value={query}
-              onChange={(e) => setQuery(e.target.value)}
-              className="min-h-11 w-full rounded-[10px] border border-border bg-card px-[13px] py-[10px] text-[14px]"
-            />
+            <div className="flex gap-2">
+              <input
+                id="journal-q-phone"
+                type="search"
+                placeholder="Search the journal"
+                value={query}
+                onChange={(e) => setQuery(e.target.value)}
+                className="min-h-11 w-full min-w-0 flex-grow rounded-[10px] border border-border bg-card px-[13px] py-[10px] text-[14px]"
+              />
+              {selectButton("flex-shrink-0")}
+            </div>
             {needle && (
               <span className="font-mono text-[12px] text-muted-foreground">
                 {visible.length} of {entries.length}
@@ -521,6 +603,7 @@ const Campaign = () => {
               onChange={(e) => setQuery(e.target.value)}
               className="ml-auto min-h-11 w-[230px] rounded-[10px] border border-border bg-card px-[13px] py-[10px] text-[14px]"
             />
+            {selectButton("py-3")}
             <button
               type="button"
               onClick={() => setImporting({ id: null })}
@@ -559,15 +642,54 @@ const Campaign = () => {
               </span>
             </button>
           ))}
-          {!needle && <ThingsToRemember gameId={game.id!} token={token} />}
+          {!needle && !picked && (
+            <ThingsToRemember gameId={game.id!} token={token} />
+          )}
+          {picked && (
+            <p className="text-[13.5px] text-foreground-2">
+              Pick entries to merge into one, or to delete.
+            </p>
+          )}
           {visible.map((entry) => (
             <EntryCard
               key={entry.id}
               entry={entry}
               gameId={game.id!}
               writers={writing[entry.id] ?? []}
+              selection={
+                picked
+                  ? {
+                      selected: picked.has(entry.id),
+                      toggle: () => togglePicked(entry.id),
+                    }
+                  : undefined
+              }
             />
           ))}
+          {picked && (
+            <div className="sticky bottom-0 z-30 flex items-center gap-2 rounded-[14px] border border-border-strong bg-card px-4 py-3 shadow-lg lg:bottom-4">
+              <span className="flex-grow text-[14px]">
+                <span className="font-mono font-semibold">{picked.size}</span>{" "}
+                selected
+              </span>
+              <button
+                type="button"
+                disabled={picked.size === 0}
+                onClick={() => setAction("delete")}
+                className="min-h-11 rounded-[10px] border border-border-strong bg-secondary px-4 text-[14px] font-medium text-harm disabled:opacity-50"
+              >
+                Delete
+              </button>
+              <button
+                type="button"
+                disabled={picked.size < 2}
+                onClick={() => setAction("merge")}
+                className="min-h-11 rounded-[10px] bg-primary px-4 text-[14px] font-semibold text-primary-foreground disabled:opacity-50"
+              >
+                Merge
+              </button>
+            </div>
+          )}
           {needle &&
             (!searching || results) &&
             entries.length > 0 &&
@@ -598,6 +720,20 @@ const Campaign = () => {
           onChanged={loadPageImports}
         />
       )}
+      <DeleteEntriesDialog
+        gameId={game.id!}
+        entries={pickedEntries}
+        open={action === "delete"}
+        setOpen={(open) => !open && setAction(null)}
+        onDeleted={finishAction}
+      />
+      <MergeEntriesDialog
+        gameId={game.id!}
+        entries={pickedEntries}
+        open={action === "merge"}
+        setOpen={(open) => !open && setAction(null)}
+        onMerged={finishAction}
+      />
       <MembersDialog
         open={showMembers}
         setOpen={setShowMembers}
