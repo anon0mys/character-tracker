@@ -49,6 +49,7 @@ Rails.application.routes.draw do
         resources :journal_entries, only: %i[index show create update destroy]
         resources :mentions, only: [:index]
         resources :journal_mentions, only: [:index]
+        get :journal_important, to: "journal_important#index"
         resources :holdings, only: %i[index show create update destroy]
         resources :npcs, only: %i[index show create update]
         resources :locations, only: %i[index show create update destroy]

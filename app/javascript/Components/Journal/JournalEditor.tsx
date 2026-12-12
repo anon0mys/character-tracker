@@ -6,7 +6,7 @@ import StarterKit from "@tiptap/starter-kit";
 import Collaboration from "@tiptap/extension-collaboration";
 import CollaborationCursor from "@tiptap/extension-collaboration-cursor";
 import { Awareness } from "y-protocols/awareness";
-import { Bold, Heading3, Italic, List } from "lucide-react";
+import { Bold, Heading3, Italic, List, Star } from "lucide-react";
 import { Client, IItemType, IMentionRef, INpcType } from "../../Api";
 import { useError } from "../../Errors";
 import { ItemForm } from "../Items";
@@ -23,6 +23,7 @@ import {
   THING,
 } from "./mentions";
 import { MentionKind } from "./MentionList";
+import { Important, IMPORTANT } from "./important";
 
 interface JournalEditorProps {
   synced: SyncedDoc;
@@ -95,6 +96,23 @@ const Toolbar = ({ editor }: { editor: Editor }) => (
     >
       <List className="h-4 w-4" />
     </button>
+    <button
+      type="button"
+      aria-label="Mark important"
+      title="Mark important: it shows under Things to remember"
+      aria-pressed={editor.isActive(IMPORTANT)}
+      className={cn(
+        toolButton,
+        "gap-[6px] px-2 text-[13px] font-medium",
+        editor.isActive(IMPORTANT) && "bg-card text-proficiency-ink",
+      )}
+      onClick={() => editor.chain().focus().toggleImportant().run()}
+    >
+      <Star
+        className={cn("h-4 w-4", editor.isActive(IMPORTANT) && "fill-current")}
+      />
+      Important
+    </button>
     <span className="mx-[6px] h-[22px] w-px bg-border" />
     <button
       type="button"
@@ -153,6 +171,24 @@ const AccessoryBar = ({ editor }: { editor: Editor }) => (
     </button>
     <button
       type="button"
+      aria-label="Mark important"
+      aria-pressed={editor.isActive(IMPORTANT)}
+      className={cn(
+        "h-11 w-11 rounded-[10px] text-foreground-2",
+        editor.isActive(IMPORTANT) && "bg-card text-proficiency-ink",
+      )}
+      onMouseDown={(e) => e.preventDefault()}
+      onClick={() => editor.chain().focus().toggleImportant().run()}
+    >
+      <Star
+        className={cn(
+          "mx-auto h-4 w-4",
+          editor.isActive(IMPORTANT) && "fill-current",
+        )}
+      />
+    </button>
+    <button
+      type="button"
       className="ml-auto min-h-11 rounded-[10px] px-3 text-[14px] font-semibold text-primary"
       onClick={() => editor.commands.blur()}
     >
@@ -193,6 +229,7 @@ const JournalEditor = ({
           provider: new CursorProvider(synced.awareness),
           user,
         }),
+        Important,
         ...journalMentions(ctxRef),
       ],
       editorProps: {
