@@ -13,6 +13,11 @@ class Game < ApplicationRecord
   has_many :npcs, dependent: :destroy
   has_many :locations, dependent: :destroy
   has_many :lore_entries, dependent: :destroy
+  # Homebrew: classes go after their subclasses (and the shipped classes'
+  # homebrew subclasses go with the game).
+  has_many :subclasses, dependent: :delete_all
+  has_many :archetypes, dependent: :delete_all
+  has_many :races, dependent: :delete_all
   has_many :user_games
   has_many :game_invites, dependent: :destroy
   has_many :users, through: :user_games

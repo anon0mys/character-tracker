@@ -9,7 +9,7 @@ class UserSerializer < Blueprinter::Base
     {
       id: user.current_character.id,
       name: user.current_character.name,
-      archetype: user.current_character.archetype.name.to_s.capitalize,
+      archetype: user.current_character.archetype_label,
       level: user.current_character.level,
     }
   end

@@ -29,6 +29,9 @@ import { STATUS_CHIP, heldBy, isGone } from "./holdings";
 import { locationTree } from "./locations";
 import { useCampaignHoldings } from "./useCampaignHoldings";
 import { Dices } from "lucide-react";
+import { useGame } from "../../Contexts";
+import useOrigins, { findClass } from "../../Hooks/useOrigins";
+import HomebrewMark from "../Shared/HomebrewMark";
 import { NameGenerator, RollNameButton, oneName } from "../Names";
 
 const NO_CLASS = "none";
@@ -51,6 +54,23 @@ const NpcForm = ({
 }) => {
   const [draft, setDraft] = useState<Partial<INpcType>>(npc ?? {});
   useEffect(() => setDraft(npc ?? {}), [npc]);
+  // The campaign's homebrew classes and races sit among the shipped ones.
+  const { game } = useGame();
+  const { classes, races } = useOrigins(game?.id, open);
+  const classOptions = classes.length
+    ? classes.map((c) => ({
+        value: c.name,
+        label: c.label,
+        homebrew: c.homebrew,
+      }))
+    : archetypes.map((a) => ({
+        value: a,
+        label: capitalize(a),
+        homebrew: false,
+      }));
+  // An NPC's class as stored ("wizard"), matched to its option.
+  const classValue =
+    findClass(classes, draft.archetype)?.name ?? draft.archetype ?? NO_CLASS;
 
   return (
     <Dialog open={open} onOpenChange={(o) => !o && onClose()}>
@@ -89,19 +109,24 @@ const NpcForm = ({
             <div className="flex flex-col gap-2">
               <Label htmlFor="npc-class">Class</Label>
               <Select
-                value={draft.archetype ?? NO_CLASS}
+                value={classValue}
                 onValueChange={(v) =>
                   setDraft({ ...draft, archetype: v === NO_CLASS ? null : v })
                 }
               >
                 <SelectTrigger id="npc-class">
-                  <SelectValue placeholder="No class" />
+                  {/* Just the name: the Homebrew mark won't fit here. */}
+                  <SelectValue placeholder="No class">
+                    {classOptions.find((o) => o.value === classValue)?.label ??
+                      "No class"}
+                  </SelectValue>
                 </SelectTrigger>
                 <SelectContent>
                   <SelectItem value={NO_CLASS}>No class</SelectItem>
-                  {archetypes.map((a) => (
-                    <SelectItem key={a} value={a}>
-                      {capitalize(a)}
+                  {classOptions.map(({ value, label, homebrew }) => (
+                    <SelectItem key={value} value={value}>
+                      {label}
+                      {homebrew && <HomebrewMark />}
                     </SelectItem>
                   ))}
                 </SelectContent>
@@ -111,9 +136,19 @@ const NpcForm = ({
               <Label htmlFor="npc-race">Race</Label>
               <Input
                 id="npc-race"
+                list="npc-race-options"
+                autoComplete="off"
                 value={draft.race ?? ""}
                 onChange={(e) => setDraft({ ...draft, race: e.target.value })}
               />
+              {/* Suggestions, the campaign's homebrew races included; any race can be typed. */}
+              <datalist id="npc-race-options">
+                {races.map((r) => (
+                  <option key={r.name} value={r.name}>
+                    {r.homebrew ? "Homebrew" : undefined}
+                  </option>
+                ))}
+              </datalist>
             </div>
           </div>
           {locations && (

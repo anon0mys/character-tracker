@@ -18,6 +18,7 @@ import {
   locationTypes,
   qualities,
 } from "../../Api";
+import useOrigins from "../../Hooks/useOrigins";
 import { cn } from "../../lib/utils";
 import {
   Button,
@@ -228,6 +229,11 @@ const AssistDialog = ({
     places: [],
   });
   const [link, setLink] = useState(true);
+  // The campaign's homebrew classes are offered with the shipped ones.
+  const { classes } = useOrigins(gameId, open);
+  const classOptions = classes.length
+    ? classes.map((c) => ({ value: c.name, label: c.label }))
+    : plain(archetypes);
 
   const read = (k: AssistKind) => {
     setKind(k);
@@ -450,7 +456,7 @@ const AssistDialog = ({
             <Pick
               id={id("class")}
               value={row.archetype}
-              values={plain(archetypes)}
+              values={classOptions}
               none="No class"
               onChange={(v) => update(i, { archetype: v })}
             />

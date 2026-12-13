@@ -1,7 +1,5 @@
 class Npc < ApplicationRecord
-  extend Combinable
-
-  enum archetype: combine_to_hash(Archetypes.names)
+  include ClassNameChoice
 
   belongs_to :game, optional: true
   belongs_to :location, optional: true

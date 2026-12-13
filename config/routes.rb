@@ -34,7 +34,7 @@ Rails.application.routes.draw do
         post :rest, to: "characters#rest"
       end
       resources :spells, only: [:index]
-      resources :archetypes, only: [:index]
+      resources :archetypes, only: %i[index show]
       resources :monsters, only: [:index]
       resources :races, only: [:index] do
         get :options, on: :collection
@@ -53,6 +53,9 @@ Rails.application.routes.draw do
         end
         resources :mentions, only: [:index]
         resources :lore_entries, only: %i[create update destroy], path: "lore", controller: "game_lore_entries"
+        resources :archetypes, only: %i[create update destroy], controller: "game_archetypes"
+        resources :subclasses, only: %i[create update destroy], controller: "game_subclasses"
+        resources :races, only: %i[create update destroy], controller: "game_races"
         resources :journal_mentions, only: [:index]
         get :journal_important, to: "journal_important#index"
         post :journal_assist, to: "journal_assist#create"

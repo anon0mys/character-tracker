@@ -10,6 +10,9 @@ import {
   IFeatType,
   IRuleType,
   ILoreEntryType,
+  IArchetypeType,
+  IArchetypeDetailType,
+  ISubclassType,
 } from "../Api";
 import { cn } from "../lib/utils";
 import { useAuth } from "../Auth";
@@ -31,6 +34,12 @@ import LoreTab from "../Components/Compendium/LoreTab";
 import LoreDetailPane from "../Components/Compendium/LoreDetailPane";
 import LoreForm from "../Components/Compendium/LoreForm";
 import useLore from "../Components/Compendium/useLore";
+import ClassesTab from "../Components/Compendium/ClassesTab";
+import ClassDetailPane from "../Components/Compendium/ClassDetailPane";
+import ClassForm from "../Components/Compendium/homebrew/ClassForm";
+import SubclassForm from "../Components/Compendium/homebrew/SubclassForm";
+import RaceForm from "../Components/Compendium/homebrew/RaceForm";
+import useOrigins from "../Hooks/useOrigins";
 import { useGame } from "../Contexts";
 import { useIsDesktop } from "../Hooks/useIsDesktop";
 import useRecordView from "../Hooks/useRecordView";
@@ -41,6 +50,7 @@ const tabs = [
   { key: "items", label: "Items" },
   { key: "monsters", label: "Monsters" },
   { key: "races", label: "Races" },
+  { key: "classes", label: "Classes" },
   { key: "backgrounds", label: "Backgrounds" },
   { key: "feats", label: "Feats" },
   { key: "rules", label: "Rules" },
@@ -53,6 +63,7 @@ const Compendium = () => {
     "items",
     "monsters",
     "races",
+    "classes",
     "backgrounds",
     "feats",
     "rules",
@@ -72,7 +83,25 @@ const Compendium = () => {
   const [selectedFeat, setSelectedFeat] = useState<IFeatType | null>(null);
   const [selectedRule, setSelectedRule] = useState<IRuleType | null>(null);
   const [selectedLore, setSelectedLore] = useState<ILoreEntryType | null>(null);
+  const [selectedClass, setSelectedClass] = useState<IArchetypeType | null>(
+    null,
+  );
   const { game } = useGame();
+  // Classes are few: all of them (with the campaign's homebrew) load at once.
+  const origins = useOrigins(game?.id, active === "classes");
+  // Homebrew forms: closed, adding (null), or editing one. The versions make
+  // the race list and the open class refetch after a save.
+  const [classForm, setClassForm] = useState<
+    { archetype: IArchetypeDetailType | null } | undefined
+  >(undefined);
+  const [subclassForm, setSubclassForm] = useState<
+    { subclass: ISubclassType | null; archetypeId?: number } | undefined
+  >(undefined);
+  const [raceForm, setRaceForm] = useState<
+    { race: IRaceType | null } | undefined
+  >(undefined);
+  const [classVersion, setClassVersion] = useState(0);
+  const [raceVersion, setRaceVersion] = useState(0);
   const lore = useLore(game?.id, active === "lore");
   // The homebrew form: closed, writing a new entry (null), or editing one.
   const [loreForm, setLoreForm] = useState<
@@ -99,6 +128,7 @@ const Compendium = () => {
       items: selectedItem,
       monsters: selectedMonster,
       races: selectedRace,
+      classes: selectedClass,
       backgrounds: selectedBackground,
       feats: selectedFeat,
       rules: selectedRule,
@@ -116,6 +146,7 @@ const Compendium = () => {
     setSelectedFeat(null);
     setSelectedRule(null);
     setSelectedLore(null);
+    setSelectedClass(null);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [linkedId]);
 
@@ -126,6 +157,71 @@ const Compendium = () => {
     const linked = lore.entries?.find((e) => String(e.id) === linkedId);
     if (linked) setSelectedLore(linked);
   }, [active, linkedId, lore.entries]);
+
+  // Classes are all loaded, so ?id=<n> is a lookup.
+  useEffect(() => {
+    if (active !== "classes" || !linkedId) return;
+    const linked = origins.classes.find((c) => String(c.id) === linkedId);
+    if (linked) setSelectedClass(linked);
+  }, [active, linkedId, origins.classes]);
+
+  // After a homebrew class save: reload the list, show the saved class.
+  const classSaved = (archetype: IArchetypeDetailType) => {
+    const editing = !!classForm?.archetype;
+    setClassForm(undefined);
+    origins.reload();
+    setClassVersion((v) => v + 1);
+    setSelectedClass(archetype);
+    if (!editing) view.open({ id: archetype.id });
+  };
+
+  const classDeleted = () => {
+    setClassForm(undefined);
+    origins.reload();
+    closeDetail();
+  };
+
+  // A subclass changes its class's list and count.
+  const subclassChanged = () => {
+    setSubclassForm(undefined);
+    origins.reload();
+    setClassVersion((v) => v + 1);
+  };
+
+  const raceSaved = (race: IRaceType) => {
+    const editing = !!raceForm?.race;
+    setRaceForm(undefined);
+    setRaceVersion((v) => v + 1);
+    setSelectedRace(race);
+    if (!editing && race.id) view.open({ id: race.id });
+  };
+
+  const raceDeleted = () => {
+    setRaceForm(undefined);
+    setRaceVersion((v) => v + 1);
+    closeDetail();
+  };
+
+  const classPane = (onClose?: () => void) =>
+    selectedClass && (
+      <ClassDetailPane
+        key={selectedClass.id}
+        archetype={selectedClass}
+        gameId={game?.id}
+        version={classVersion}
+        onClose={onClose}
+        onEdit={game ? (archetype) => setClassForm({ archetype }) : undefined}
+        onAddSubclass={
+          game
+            ? (archetype) =>
+                setSubclassForm({ subclass: null, archetypeId: archetype.id })
+            : undefined
+        }
+        onEditSubclass={
+          game ? (subclass) => setSubclassForm({ subclass }) : undefined
+        }
+      />
+    );
 
   // After a homebrew save the list reloads; show the saved entry.
   const loreSaved = (entry: ILoreEntryType) => {
@@ -172,8 +268,8 @@ const Compendium = () => {
           Compendium
         </h1>
         <p className="text-sm text-muted-foreground">
-          Spells, items, monsters, races, backgrounds, feats, the rules and the
-          lore of the planes.
+          Spells, items, monsters, races, classes, backgrounds, feats, the rules
+          and the lore of the planes.
         </p>
       </div>
 
@@ -193,6 +289,7 @@ const Compendium = () => {
                 setSelectedFeat(null);
                 setSelectedRule(null);
                 setSelectedLore(null);
+                setSelectedClass(null);
               }}
               className={cn(
                 "flex min-h-[38px] items-center rounded-lg px-4 text-[13px] no-underline",
@@ -256,10 +353,37 @@ const Compendium = () => {
           <RacesTab
             onSelect={pick(setSelectedRace)}
             selectedId={selectedRace?.id}
+            gameId={game?.id}
+            version={raceVersion}
+            onNew={game ? () => setRaceForm({ race: null }) : undefined}
           />
           {selectedRace && isDesktop && (
             <div className="hidden w-[396px] flex-shrink-0 rounded-2xl border border-border bg-card p-[22px] lg:flex">
-              <RaceDetailPane race={selectedRace} onClose={closeDetail} />
+              <RaceDetailPane
+                race={selectedRace}
+                onClose={closeDetail}
+                onEdit={game ? (race) => setRaceForm({ race }) : undefined}
+              />
+            </div>
+          )}
+        </div>
+      ) : active === "classes" ? (
+        <div className="flex min-h-0 flex-grow gap-4">
+          <ClassesTab
+            classes={origins.classes}
+            loading={!origins.loaded}
+            onSelect={pick(setSelectedClass)}
+            selectedId={selectedClass?.id}
+            onNewClass={
+              game ? () => setClassForm({ archetype: null }) : undefined
+            }
+            onNewSubclass={
+              game ? () => setSubclassForm({ subclass: null }) : undefined
+            }
+          />
+          {selectedClass && isDesktop && (
+            <div className="hidden w-[420px] flex-shrink-0 rounded-2xl border border-border bg-card p-[22px] lg:flex lg:max-h-[calc(100vh-170px)]">
+              {classPane(closeDetail)}
             </div>
           )}
         </div>
@@ -349,8 +473,54 @@ const Compendium = () => {
 
       {selectedRace && !isDesktop && (
         <div className={PHONE_TAKEOVER}>
-          <RaceDetailPane race={selectedRace} onClose={closeDetail} />
+          <RaceDetailPane
+            race={selectedRace}
+            onClose={closeDetail}
+            onEdit={game ? (race) => setRaceForm({ race }) : undefined}
+          />
         </div>
+      )}
+
+      {selectedClass && !isDesktop && (
+        <div className={PHONE_TAKEOVER}>{classPane(closeDetail)}</div>
+      )}
+
+      {game?.id && classForm && (
+        <ClassForm
+          open
+          archetype={classForm.archetype}
+          gameId={game.id}
+          campaignName={game.name}
+          onClose={() => setClassForm(undefined)}
+          onSaved={classSaved}
+          onDeleted={classDeleted}
+        />
+      )}
+
+      {game?.id && subclassForm && (
+        <SubclassForm
+          open
+          subclass={subclassForm.subclass}
+          archetypeId={subclassForm.archetypeId}
+          classes={origins.classes}
+          gameId={game.id}
+          campaignName={game.name}
+          onClose={() => setSubclassForm(undefined)}
+          onSaved={subclassChanged}
+          onDeleted={subclassChanged}
+        />
+      )}
+
+      {game?.id && raceForm && (
+        <RaceForm
+          open
+          race={raceForm.race}
+          gameId={game.id}
+          campaignName={game.name}
+          onClose={() => setRaceForm(undefined)}
+          onSaved={raceSaved}
+          onDeleted={raceDeleted}
+        />
       )}
 
       {selectedBackground && !isDesktop && (

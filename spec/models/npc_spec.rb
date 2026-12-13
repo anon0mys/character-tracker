@@ -11,11 +11,14 @@ RSpec.describe Npc do
     end
   end
 
-  context "enums" do
-    it do
-      expect(npc).to define_enum_for(:archetype)
-        .with_values(combine_to_hash(Archetypes.names))
-        .backed_by_column_of_type(:string)
+  context "class" do
+    let(:game) { create(:game) }
+
+    it "takes a shipped class or the campaign's homebrew one" do
+      create(:archetype, game:, name: "Blood Hunter")
+      expect(build(:npc, game:, archetype: "Fighter")).to be_valid.and(have_attributes(archetype: "fighter"))
+      expect(build(:npc, game:, archetype: "blood hunter").tap(&:valid?).archetype).to eq "Blood Hunter"
+      expect(build(:npc, game: create(:game), archetype: "Blood Hunter")).not_to be_valid
     end
   end
 

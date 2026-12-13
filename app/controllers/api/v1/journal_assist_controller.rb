@@ -65,7 +65,7 @@ module Api
         return @game.npcs.find(attrs[:existing_id]) if attrs[:existing_id].present?
 
         @game.npcs.create!(name: attrs[:name], description: attrs[:description].presence, race: attrs[:race].presence,
-          archetype: attrs[:archetype].presence_in(Archetypes.names.map(&:to_s)),
+          archetype: attrs[:archetype].presence&.then { |name| name if Archetype.valid_name?(name, @game) },
           location: place(attrs[:location_id]))
       end
 

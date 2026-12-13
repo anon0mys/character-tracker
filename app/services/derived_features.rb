@@ -1,7 +1,6 @@
 # Features a character has by virtue of their class, subclass, race and
 # background. Nothing here is stored: each call projects the compendium rows
-# the character currently points at. Homebrew later only has to make those
-# rows user-owned; this projection does not change.
+# the character currently points at, the campaign's homebrew included.
 class DerivedFeatures
   Row = Struct.new(:category, :name, :description, keyword_init: true)
 
@@ -28,7 +27,9 @@ class DerivedFeatures
   end
 
   def subclass_rows
-    subclass = character.archetype.try(:subclasses)&.find_by("lower(name) = ?", character.subclass.to_s.downcase)
+    return [] if character.subclass.blank?
+
+    subclass = character.archetype.try(:subclasses_for, character.game_id)&.named(character.subclass)&.first
     return [] unless subclass
 
     build("subclass", subclass.features)

@@ -7,7 +7,7 @@ import { Button } from "../Components/ui";
 import { Form } from "../Components/ui";
 import { useGame } from "../Contexts";
 import { useAuth } from "../Auth";
-import { archetypes, Client, ICharacterType } from "../Api";
+import { Client, ICharacterType } from "../Api";
 import {
   AbilityScoresForm,
   CharacterBioForm,
@@ -16,13 +16,25 @@ import {
 import { useError } from "../Errors";
 
 const alignments = ["LG", "NG", "CG", "LN", "TN", "CN", "LE", "NE", "CE", "UN"];
+// The sheet sends "Chaotic Good"; the form and server use "CG".
+const alignmentCodes: Record<string, string> = {
+  "Lawful Good": "LG",
+  "Neutral Good": "NG",
+  "Chaotic Good": "CG",
+  "Lawful Neutral": "LN",
+  Neutral: "TN",
+  "Chaotic Neutral": "CN",
+  "Lawful Evil": "LE",
+  "Neutral Evil": "NE",
+  "Chaotic Evil": "CE",
+  Unaligned: "UN",
+};
 
 const characterSchema = z.object({
   name: z.string().min(2, "Name must have at least 2 letters"),
   race: z.string().min(2, "Race must have at least 2 letters"),
-  archetype: z
-    .string()
-    .refine((val) => archetypes.includes(val), "Invalid archetype"),
+  // A shipped class or one of the campaign's homebrew; the server checks.
+  archetype: z.string().min(1, "Pick a class"),
   subclass: z.string().optional(),
   subrace: z.string().optional(),
   background: z.string().min(2, "Background must have at least 2 letters"),
@@ -105,7 +117,8 @@ const CharacterForm = () => {
             subclass: character.subclass || "",
             subrace: character.subrace || "",
             background: character.background || "",
-            alignment: character.alignment || "",
+            alignment:
+              alignmentCodes[character.alignment] || character.alignment || "",
             age: character.age || 20,
             level: character.level || 1,
             speed: character.speed || 30,

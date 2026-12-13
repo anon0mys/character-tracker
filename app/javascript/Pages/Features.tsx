@@ -36,6 +36,7 @@ import { Pencil, Trash2 } from "lucide-react";
 import { cn } from "../lib/utils";
 import { useCharacterPatch } from "../Hooks/useCharacterPatch";
 import { useBreadcrumbLabel } from "../Components/Shell/breadcrumbs";
+import HomebrewMark from "../Components/Shared/HomebrewMark";
 
 const CATEGORIES: FeatureCategory[] = [
   "class",
@@ -290,6 +291,9 @@ const Features = () => {
                     ).map((name) => (
                       <SelectItem key={name} value={name}>
                         {name}
+                        {(character.subclass_details ?? []).find(
+                          (x) => x.name === name,
+                        )?.homebrew && <HomebrewMark />}
                       </SelectItem>
                     ))}
                   </SelectContent>

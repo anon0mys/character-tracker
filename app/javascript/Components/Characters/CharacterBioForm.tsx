@@ -17,19 +17,11 @@ import {
 } from "../ui";
 import { archetypes, backgrounds, Client } from "../../Api";
 import { useAuth } from "../../Auth";
+import { useGame } from "../../Contexts";
+import useOrigins, { findClass } from "../../Hooks/useOrigins";
+import HomebrewMark from "../Shared/HomebrewMark";
 
-interface ArchMeta {
-  name: string;
-  subclass_label?: string;
-  subclasses: string[];
-}
-
-interface RaceOption {
-  name: string;
-  speed?: number | null;
-  size?: string | null;
-  subraces: string[];
-}
+const capitalize = (s: string) => s.charAt(0).toUpperCase() + s.slice(1);
 
 interface BackgroundOption {
   name: string;
@@ -53,8 +45,9 @@ const CharacterBioForm = () => {
   const form = useFormContext();
   const auth = useAuth();
   const client = Client();
-  const [meta, setMeta] = useState<ArchMeta[]>([]);
-  const [raceOptions, setRaceOptions] = useState<RaceOption[]>([]);
+  // The campaign's homebrew classes and races sit among the shipped ones.
+  const { game } = useGame();
+  const { classes, races: raceOptions } = useOrigins(game?.id);
   const [backgroundOptions, setBackgroundOptions] = useState<
     BackgroundOption[]
   >([]);
@@ -62,24 +55,25 @@ const CharacterBioForm = () => {
   useEffect(() => {
     const token = auth.getToken();
     client
-      .get({ path: "/archetypes", token })
-      .then((r) => setMeta(r.data ?? []))
-      .catch(() => setMeta([]));
-    client
-      .get({ path: "/races/options", token })
-      .then((r) => setRaceOptions(r.data ?? []))
-      .catch(() => setRaceOptions([]));
-    client
       .get({ path: "/backgrounds/options", token })
       .then((r) => setBackgroundOptions(r.data ?? []))
       .catch(() => setBackgroundOptions([]));
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
-  const classNames = meta.length ? meta.map((m) => m.name) : archetypes;
+  // The form holds what the sheet shows ("Wizard", "Blood Hunter"); the
+  // server stores the class by its own name.
+  const classOptions = classes.length
+    ? classes.map((c) => ({ value: c.label, homebrew: c.homebrew }))
+    : archetypes.map((a) => ({ value: capitalize(a), homebrew: false }));
   const selectedArchetype = form.watch("archetype");
-  const currentMeta = meta.find((m) => m.name === selectedArchetype);
-  const subOptions = currentMeta?.subclasses ?? [];
+  const currentMeta = findClass(classes, selectedArchetype);
+  const subOptions = Array.from(
+    new Set([
+      ...(form.watch("subclass") ? [form.watch("subclass")] : []),
+      ...(currentMeta?.subclasses ?? []),
+    ]),
+  );
   const subLabel = currentMeta?.subclass_label || "Subclass";
 
   const selectedRace = form.watch("race");
@@ -147,6 +141,9 @@ const CharacterBioForm = () => {
                   {raceNames.map((name) => (
                     <SelectItem key={name} value={name}>
                       {name}
+                      {raceOptions.find((r) => r.name === name)?.homebrew && (
+                        <HomebrewMark />
+                      )}
                     </SelectItem>
                   ))}
                 </SelectContent>
@@ -195,16 +192,25 @@ const CharacterBioForm = () => {
         render={({ field }) => (
           <FormItem className="flex-1 min-w-[150px]">
             <FormLabel>Class</FormLabel>
-            <Select onValueChange={field.onChange} value={field.value}>
+            <Select
+              onValueChange={(v) => {
+                if (!v || v === field.value) return;
+                field.onChange(v);
+                // A subclass belongs to its class.
+                form.setValue("subclass", "");
+              }}
+              value={field.value || undefined}
+            >
               <FormControl>
                 <SelectTrigger>
                   <SelectValue placeholder="Select Class" />
                 </SelectTrigger>
               </FormControl>
               <SelectContent>
-                {classNames.map((archetype) => (
-                  <SelectItem key={archetype} value={archetype}>
-                    {archetype}
+                {classOptions.map(({ value, homebrew }) => (
+                  <SelectItem key={value} value={value}>
+                    {value}
+                    {homebrew && <HomebrewMark />}
                   </SelectItem>
                 ))}
               </SelectContent>

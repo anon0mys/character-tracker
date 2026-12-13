@@ -141,12 +141,19 @@ interface ICharacterType {
   subclass?: string;
   subclass_label?: string;
   subclass_options?: string[];
-  subclass_details?: { name: string; description?: string }[];
+  subclass_details?: {
+    name: string;
+    description?: string;
+    homebrew?: boolean;
+  }[];
+  /** The class is the campaign's homebrew. */
+  archetype_homebrew?: boolean;
   subrace?: string | null;
   race_details?: {
     size?: string;
     speed?: number;
     source?: string;
+    homebrew?: boolean;
     traits: IRaceTrait[];
     subraces: string[];
   } | null;
@@ -346,6 +353,78 @@ interface IRaceType {
   traits: IRaceTrait[];
   subraces: IRaceSubrace[];
   alternate_versions: IRaceVersion[];
+  /** Set on a campaign's homebrew race. */
+  game_id?: number | null;
+}
+
+/** A race, class or subclass feature: a name and its rules text. */
+interface IOriginFeature {
+  /** Class and subclass features only. */
+  level?: number;
+  name: string;
+  description: string;
+}
+
+interface ISubclassType {
+  id: number;
+  archetype_id: number;
+  /** Set on a campaign's homebrew subclass. */
+  game_id: number | null;
+  homebrew: boolean;
+  name: string;
+  slug?: string | null;
+  description: string | null;
+  features: IOriginFeature[];
+  source: string | null;
+}
+
+type SpellProgression = "full" | "half" | "third" | "pact";
+
+/** A class from GET /archetypes (with ?game_id=, the campaign's homebrew too). */
+interface IArchetypeType {
+  id: number;
+  /** What a character stores: "wizard", or a homebrew name as written. */
+  name: string;
+  /** What the UI shows: "Wizard", "Blood Hunter". */
+  label: string;
+  game_id: number | null;
+  homebrew: boolean;
+  source: string | null;
+  hit_die: string | null;
+  primary_ability: string | null;
+  spellcasting_ability: string | null;
+  progression: SpellProgression | null;
+  subclass_label: string | null;
+  /** Subclass names, the campaign's homebrew included. */
+  subclasses: string[];
+}
+
+/** GET /archetypes/:id: the whole class. */
+interface IArchetypeDetailType extends IArchetypeType {
+  description: string | null;
+  proficiencies: {
+    armor?: string[];
+    weapons?: string[];
+    tools?: string[];
+    saving_throws?: string[];
+    skills?: string[];
+  };
+  equipment: string[];
+  features: IOriginFeature[];
+  hit_points_at_1st_level: string | null;
+  hit_points_at_higher_levels: string | null;
+  /** The shipped class whose spells it casts. */
+  spell_list: string | null;
+  subclass_details: ISubclassType[];
+}
+
+/** GET /races/options: the picker list. */
+interface IRaceOption {
+  name: string;
+  speed?: number | null;
+  size?: string | null;
+  homebrew?: boolean;
+  subraces: string[];
 }
 
 interface IBackgroundFeature {
@@ -673,6 +752,12 @@ export type {
   IMonsterType,
   IMonsterAction,
   IRaceType,
+  IOriginFeature,
+  ISubclassType,
+  SpellProgression,
+  IArchetypeType,
+  IArchetypeDetailType,
+  IRaceOption,
   IRaceTrait,
   IRaceSubrace,
   IRaceVersion,
