@@ -22,6 +22,7 @@ import {
   DropdownMenuItem,
   DropdownMenuLabel,
   DropdownMenuTrigger,
+  ToastAction,
   toast,
 } from "../ui";
 import { ItemForm } from "../Items";
@@ -40,6 +41,7 @@ import {
 import { MentionKind } from "./MentionList";
 import { Important, IMPORTANT } from "./important";
 import AssistDialog, { ASSIST_KINDS } from "./AssistDialog";
+import FindMentionsDialog from "./FindMentionsDialog";
 import { Highlight, highlightOf, linkHighlight, wholeEntryOf } from "./assist";
 
 interface JournalEditorProps {
@@ -311,6 +313,8 @@ const JournalEditor = ({
     kind: AssistKind | null;
     highlight: Highlight;
   } | null>(null);
+  /** Looking for other untagged mentions of a record just created here. */
+  const [finding, setFinding] = useState<IMentionRef | null>(null);
   const ctxRef = useRef<MentionContext>({
     gameId,
     token,
@@ -367,6 +371,14 @@ const JournalEditor = ({
       ])
       .run();
     setCreating(null);
+    toast({
+      description: `Linked ${attrs.label}. It may be named elsewhere in the journal too.`,
+      action: (
+        <ToastAction altText="Find mentions" onClick={() => setFinding(attrs)}>
+          Find mentions
+        </ToastAction>
+      ),
+    });
   };
 
   const linkCreatedItem = (item: IItemType) =>
@@ -440,6 +452,15 @@ const JournalEditor = ({
           token={token}
           onClose={() => setAssist(null)}
           onSaved={linkAssisted}
+        />
+      )}
+      {finding && (
+        <FindMentionsDialog
+          open
+          onClose={() => setFinding(null)}
+          gameId={gameId}
+          token={token}
+          target={finding}
         />
       )}
       {creating?.kind === "things" && (

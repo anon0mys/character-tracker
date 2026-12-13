@@ -635,6 +635,51 @@ interface IJournalBacklink {
   excerpt: string | null;
 }
 
+/**
+ * How an untagged mention matched: the whole name, another name, initials
+ * ("M&C"), a typo ("near") or some of the name's words ("partial").
+ */
+type UntaggedMentionKind = "name" | "alias" | "initials" | "near" | "partial";
+
+/** A place the journal names someone or something in plain text, without a chip. */
+interface IUntaggedMention {
+  /** Names the match when tagging it. */
+  key: string;
+  /** The words that become the chip. */
+  text: string;
+  /** A possessive ending kept after the chip ("'s"), or "". */
+  suffix: string;
+  kind: UntaggedMentionKind;
+  /** Likely to mean the target: ticked to start with. */
+  suggested: boolean;
+  before: string;
+  after: string;
+}
+
+interface IUntaggedMentionEntry {
+  entry_id: number;
+  number: number;
+  title: string | null;
+  played_on: string;
+  matches: IUntaggedMention[];
+}
+
+interface IUntaggedMentions {
+  target: IMentionRef;
+  /** Newest entry first. */
+  entries: IUntaggedMentionEntry[];
+  total: number;
+  /** More matches than were sent. */
+  truncated: boolean;
+}
+
+/** What tagging picked mentions did. Skipped ones had changed since they were found. */
+interface ITagMentionsResult {
+  linked: number;
+  skipped: number;
+  entry_ids: number[];
+}
+
 /** A passage marked important in a journal entry ("Things to remember"). */
 interface IJournalImportant {
   entry_id: number;
@@ -786,6 +831,11 @@ export type {
   IJournalEntry,
   IJournalEntryPhoto,
   IJournalBacklink,
+  UntaggedMentionKind,
+  IUntaggedMention,
+  IUntaggedMentionEntry,
+  IUntaggedMentions,
+  ITagMentionsResult,
   IJournalImportant,
   GameRole,
   IGameMember,

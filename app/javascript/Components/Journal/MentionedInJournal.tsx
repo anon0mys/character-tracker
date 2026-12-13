@@ -1,9 +1,11 @@
 import React, { useEffect, useState } from "react";
 import { Link } from "react-router-dom";
+import { ScanSearch } from "lucide-react";
 import { Client, IJournalBacklink, MentionableType } from "../../Api";
 import { useAuth } from "../../Auth";
 import { useGame } from "../../Contexts";
 import { cn } from "../../lib/utils";
+import FindMentionsDialog from "./FindMentionsDialog";
 
 interface MentionedInJournalProps {
   type: MentionableType;
@@ -11,7 +13,11 @@ interface MentionedInJournalProps {
   className?: string;
 }
 
-/** Backlinks: entries in the current campaign's journal that mention this person or thing. */
+/**
+ * Backlinks: entries in the current campaign's journal that mention this
+ * person or thing, and Find mentions to tag the places that name it without
+ * a link.
+ */
 const MentionedInJournal = ({
   type,
   id,
@@ -20,6 +26,9 @@ const MentionedInJournal = ({
   const auth = useAuth();
   const { game } = useGame();
   const [rows, setRows] = useState<IJournalBacklink[]>([]);
+  const [finding, setFinding] = useState(false);
+  /** Bumped after tagging, to read the backlinks again. */
+  const [version, setVersion] = useState(0);
 
   useEffect(() => {
     const token = auth.getToken();
@@ -33,9 +42,9 @@ const MentionedInJournal = ({
       .then((res) => setRows(res.data ?? []))
       .catch(() => setRows([]));
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [game?.id, type, id]);
+  }, [game?.id, type, id, version]);
 
-  if (!game || rows.length === 0) return null;
+  if (!game?.id || !id) return null;
 
   return (
     <section
@@ -52,9 +61,32 @@ const MentionedInJournal = ({
           {rows.length} {rows.length === 1 ? "entry" : "entries"}
         </span>
       </div>
-      <span className="text-[12.5px] text-foreground-2">
-        In {game.name}, your current campaign
-      </span>
+      <div className="flex flex-wrap items-center gap-2">
+        <span className="text-[12.5px] text-foreground-2">
+          {rows.length > 0
+            ? `In ${game.name}, your current campaign`
+            : `Not linked in ${game.name}'s journal yet`}
+        </span>
+        <button
+          type="button"
+          onClick={() => setFinding(true)}
+          title="Find places the journal names this without a link, and tag them"
+          className="ml-auto flex min-h-9 items-center gap-[6px] rounded-[8px] border border-border px-3 text-[13px] font-medium text-foreground-2 hover:bg-secondary"
+        >
+          <ScanSearch className="h-4 w-4" />
+          Find mentions
+        </button>
+      </div>
+      {finding && (
+        <FindMentionsDialog
+          open
+          onClose={() => setFinding(false)}
+          gameId={game.id}
+          token={auth.getToken()}
+          target={{ type, id }}
+          onTagged={() => setVersion((v) => v + 1)}
+        />
+      )}
       {rows.map((row) => (
         <Link
           key={row.entry_id}
