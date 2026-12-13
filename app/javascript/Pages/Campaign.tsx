@@ -5,7 +5,7 @@ import {
   useParams,
   useSearchParams,
 } from "react-router-dom";
-import { Camera, Check, ChevronLeft, Plus } from "lucide-react";
+import { Camera, Check, ChevronLeft, Plus, ScanSearch } from "lucide-react";
 import {
   Client,
   ICharacterType,
@@ -21,6 +21,7 @@ import { GameForm, MembersDialog } from "../Components/Games";
 import { initials } from "../Components/Shell";
 import {
   DeleteEntriesDialog,
+  FindMentionsDialog,
   MergeEntriesDialog,
   PageImportDialog,
   RichPreview,
@@ -262,6 +263,8 @@ const Campaign = () => {
   const [importing, setImporting] = useState<{ id: number | null } | null>(
     null,
   );
+  /** Find mentions: looking for untagged mentions of someone or something. */
+  const [finding, setFinding] = useState(false);
   const token = auth.getToken();
   const writing = useJournalPresence(game?.id, token);
   /** Ids of entries picked to merge or delete; null when not picking. */
@@ -381,6 +384,24 @@ const Campaign = () => {
         )}
       >
         {picked ? "Done" : "Select"}
+      </button>
+    );
+
+  /** Find mentions: search the journal for a name and tag what it finds. */
+  const findButton = (className: string) =>
+    entries.length > 0 &&
+    !picked && (
+      <button
+        type="button"
+        onClick={() => setFinding(true)}
+        aria-label="Find mentions"
+        title="Find places the journal names someone or something without a tag"
+        className={cn(
+          "flex min-h-11 items-center rounded-[10px] border border-border-strong bg-secondary",
+          className,
+        )}
+      >
+        <ScanSearch className="h-4 w-4" />
       </button>
     );
 
@@ -550,6 +571,7 @@ const Campaign = () => {
                 onChange={(e) => setQuery(e.target.value)}
                 className="min-h-11 w-full min-w-0 flex-grow rounded-[10px] border border-border bg-card px-[13px] py-[10px] text-[14px]"
               />
+              {findButton("w-11 flex-shrink-0 justify-center")}
               {selectButton("flex-shrink-0")}
             </div>
             {needle && (
@@ -603,6 +625,7 @@ const Campaign = () => {
               onChange={(e) => setQuery(e.target.value)}
               className="ml-auto min-h-11 w-[230px] rounded-[10px] border border-border bg-card px-[13px] py-[10px] text-[14px]"
             />
+            {findButton("w-11 flex-shrink-0 justify-center")}
             {selectButton("py-3")}
             <button
               type="button"
@@ -710,6 +733,15 @@ const Campaign = () => {
         </div>
       </div>
 
+      {finding && (
+        <FindMentionsDialog
+          open
+          onClose={() => setFinding(false)}
+          gameId={game.id!}
+          token={token}
+          onTagged={loadEntries}
+        />
+      )}
       {importing && (
         <PageImportDialog
           open={importing !== null}

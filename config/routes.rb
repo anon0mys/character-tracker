@@ -57,6 +57,7 @@ Rails.application.routes.draw do
         resources :subclasses, only: %i[create update destroy], controller: "game_subclasses"
         resources :races, only: %i[create update destroy], controller: "game_races"
         resources :journal_mentions, only: [:index]
+        resources :untagged_mentions, only: %i[index create]
         get :journal_important, to: "journal_important#index"
         post :journal_assist, to: "journal_assist#create"
         post "journal_assist/records", to: "journal_assist#records", as: :journal_assist_records

@@ -35,12 +35,17 @@ class JournalEntryChannel < ApplicationCable::Channel
     return unless entry
 
     seq = entry.append_update!(decode(data["update"]))
-    message = if data["update"].to_s.bytesize > MAX_BROADCAST_UPDATE
-                { type: "resync", seq:, from: data["from"] }
+    self.class.relay(entry, data["update"], seq:, from: data["from"])
+  end
+
+  # Sends one logged update (base64) to everyone editing the entry.
+  def self.relay(entry, update, seq:, from:)
+    message = if update.to_s.bytesize > MAX_BROADCAST_UPDATE
+                { type: "resync", seq:, from: }
               else
-                { type: "update", update: data["update"], seq:, from: data["from"] }
+                { type: "update", update:, seq:, from: }
               end
-    self.class.broadcast_to(entry, message)
+    broadcast_to(entry, message)
   end
 
   # Cursor and name updates (y-protocols awareness): relayed, never stored.
