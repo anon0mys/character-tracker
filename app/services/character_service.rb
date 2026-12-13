@@ -73,7 +73,7 @@ class CharacterService
     archetype_name = @params[:archetype] || @character.archetype&.name
     return if archetype_name.blank?
 
-    return if Archetypes.names.include?(archetype_name.to_sym)
+    return if Archetype.valid_name?(archetype_name, game_id)
 
     @errors << "Invalid archetype: #{archetype_name}"
   end
@@ -82,7 +82,8 @@ class CharacterService
     return if @params[:proficiencies].blank?
 
     archetype_obj = archetype
-    return unless archetype_obj
+    # A homebrew class's skill line is free text, so it can't police skills.
+    return if archetype_obj.nil? || archetype_obj.is_a?(::Archetype)
 
     provided_proficiencies = Array(@params[:proficiencies]).map(&:to_s).map(&:downcase)
     valid_skills = extract_valid_skills(archetype_obj)
@@ -207,10 +208,20 @@ class CharacterService
     return nil if archetype_name.blank?
 
     begin
-      Archetypes.new(archetype_name)
+      Archetypes.new(archetype_name) || homebrew_archetype(archetype_name)
     rescue StandardError
       nil
     end
+  end
+
+  # The campaign's own class by that name (the shipped ones come from Archetypes).
+  def homebrew_archetype(name)
+    found = ::Archetype.find_for(name, game_id)
+    found if found&.homebrew?
+  end
+
+  def game_id
+    @params[:game_id].presence || @character.game_id
   end
 
   def extract_valid_skills(archetype_obj)

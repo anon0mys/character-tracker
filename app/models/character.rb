@@ -1,9 +1,9 @@
 class Character < ApplicationRecord
   extend Combinable
+  include ClassNameChoice
 
   ALIGNMENTS = %w[LG NG CG LN TN CN LE NE CE UN].freeze
 
-  enum archetype: combine_to_hash(Archetypes.names)
   enum alignment: combine_to_hash(ALIGNMENTS)
   validates :name,
     :archetype,
@@ -50,19 +50,20 @@ class Character < ApplicationRecord
   end
 
   def archetype
-    key = self[:archetype].to_s.downcase
+    key = [self[:archetype].to_s.downcase, game_id]
     return @archetype if defined?(@archetype) && @archetype_key == key
 
     @archetype_key = key
-    @archetype = Archetype.find_by("lower(name) = ?", key) || Archetypes.new(self[:archetype])
+    @archetype = Archetype.find_for(self[:archetype], game_id) || Archetypes.new(key.first)
   end
 
   before_save :sync_origin_ids
 
-  # Link the free-text class / race / background names to their compendium rows.
+  # Link the free-text class / race / background names to their compendium
+  # rows, the campaign's homebrew included.
   def sync_origin_ids
-    self.archetype_id = Archetype.id_for(self[:archetype]) if self[:archetype].present?
-    assign_attributes(race_id: Race.id_for(race), background_id: Background.id_for(background))
+    self.archetype_id = Archetype.visible_to(game_id).id_for(self[:archetype]) if self[:archetype].present?
+    assign_attributes(race_id: Race.visible_to(game_id).id_for(race), background_id: Background.id_for(background))
   end
 
   def add_proficiency(ability)

@@ -3,17 +3,33 @@ import { Client, IRaceType, IPaginationType } from "../../Api";
 import { useAuth } from "../../Auth";
 import { useError } from "../../Errors";
 import { Input, Button } from "../ui";
-import { Search, Loader2 } from "lucide-react";
+import { Search, Loader2, Plus } from "lucide-react";
 import { cn } from "../../lib/utils";
+import HomebrewMark from "../Shared/HomebrewMark";
 
-const cols = "grid grid-cols-[2fr_1.1fr_1fr_0.6fr_1.5fr] gap-3";
+// Phones keep name, size and speed; category and source join on wider screens.
+const cols =
+  "grid grid-cols-[1fr_64px_44px] gap-3 sm:grid-cols-[2fr_1.1fr_1fr_0.6fr_1.5fr]";
+const WIDE = "hidden sm:block";
 
 interface RacesTabProps {
   onSelect: (r: IRaceType) => void;
   selectedId?: number | null;
+  /** The campaign whose homebrew races to include. */
+  gameId?: number | null;
+  /** Bumped after a homebrew save so the list refetches. */
+  version?: number;
+  /** Add a homebrew race; missing when no campaign is picked. */
+  onNew?: () => void;
 }
 
-const RacesTab = ({ onSelect, selectedId }: RacesTabProps) => {
+const RacesTab = ({
+  onSelect,
+  selectedId,
+  gameId,
+  version,
+  onNew,
+}: RacesTabProps) => {
   const [races, setRaces] = useState<IRaceType[]>([]);
   const [loading, setLoading] = useState(true);
   const [pagination, setPagination] = useState<IPaginationType>({
@@ -29,7 +45,8 @@ const RacesTab = ({ onSelect, selectedId }: RacesTabProps) => {
   const fetchRaces = (page = 1) => {
     setLoading(true);
     let path = `/races?page=${page}`;
-    if (search) path += `&name=${search}`;
+    if (gameId) path += `&game_id=${gameId}`;
+    if (search) path += `&name=${encodeURIComponent(search)}`;
     client
       .get({ path, token: auth.getToken() })
       .then((res) => {
@@ -42,8 +59,8 @@ const RacesTab = ({ onSelect, selectedId }: RacesTabProps) => {
   };
 
   useEffect(() => {
-    fetchRaces();
-  }, []); // eslint-disable-line react-hooks/exhaustive-deps
+    fetchRaces(pagination.page || 1);
+  }, [gameId, version]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const onSearch = (e: React.ChangeEvent<HTMLInputElement>) => {
     setSearch(e.target.value);
@@ -56,14 +73,28 @@ const RacesTab = ({ onSelect, selectedId }: RacesTabProps) => {
 
   return (
     <div className="flex min-h-0 flex-grow flex-col gap-3">
-      <div className="relative min-w-[200px]">
-        <Search className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
-        <Input
-          placeholder="Search races…"
-          value={search}
-          onChange={onSearch}
-          className="min-h-[40px] pl-9"
-        />
+      <div className="flex gap-2">
+        <div className="relative min-w-0 flex-grow">
+          <Search className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
+          <Input
+            placeholder="Search races…"
+            value={search}
+            onChange={onSearch}
+            className="min-h-[40px] pl-9"
+          />
+        </div>
+        {onNew && (
+          <Button
+            type="button"
+            variant="outline"
+            className="min-h-[40px] flex-shrink-0 gap-1 px-3"
+            onClick={onNew}
+            title="Add a homebrew race to this campaign"
+          >
+            <Plus className="h-4 w-4" />
+            Homebrew
+          </Button>
+        )}
       </div>
 
       <div className="flex min-h-0 flex-grow flex-col overflow-hidden rounded-2xl border border-border bg-card">
@@ -71,7 +102,10 @@ const RacesTab = ({ onSelect, selectedId }: RacesTabProps) => {
           {["Name", "Category", "Size", "Speed", "Source"].map((h) => (
             <span
               key={h}
-              className="font-mono text-[10px] uppercase tracking-[0.1em] text-muted-foreground"
+              className={cn(
+                "font-mono text-[10px] uppercase tracking-[0.1em] text-muted-foreground",
+                (h === "Category" || h === "Source") && WIDE,
+              )}
             >
               {h}
             </span>
@@ -95,13 +129,21 @@ const RacesTab = ({ onSelect, selectedId }: RacesTabProps) => {
                     : "hover:bg-secondary",
                 )}
               >
-                <span className="text-[14px] font-semibold">{r.name}</span>
-                <span className="text-[13px] text-foreground-2">
+                <span className="min-w-0 text-[14px] font-semibold">
+                  {r.name}
+                  {r.game_id && <HomebrewMark />}
+                </span>
+                <span className={cn("text-[13px] text-foreground-2", WIDE)}>
                   {r.category}
                 </span>
                 <span className="text-[13px] text-foreground-2">{r.size}</span>
                 <span className="font-mono text-[13px]">{r.speed}</span>
-                <span className="truncate text-[12px] text-muted-foreground">
+                <span
+                  className={cn(
+                    "truncate text-[12px] text-muted-foreground",
+                    WIDE,
+                  )}
+                >
                   {r.source}
                 </span>
               </button>

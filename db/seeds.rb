@@ -17,7 +17,7 @@ end
 
 File.foreach(Rails.root.join("lib/seeds/race_data.json")) do |line|
   race_data = JSON.parse(line)
-  Race.find_or_initialize_by(name: race_data["name"]).update!(race_data)
+  Race.core.find_or_initialize_by(name: race_data["name"]).update!(race_data)
 end
 
 File.foreach(Rails.root.join("lib/seeds/background_data.json")) do |line|
@@ -56,11 +56,11 @@ require Rails.root.join("lib/seeds/archetype_seeder")
 ArchetypeSeeder.call
 
 Character.where(archetype_id: nil).find_each do |character|
-  archetype = Archetype.find_by("lower(name) = ?", character[:archetype].to_s.downcase)
+  archetype = Archetype.find_for(character[:archetype], character.game_id)
   character.update_columns(archetype_id: archetype.id) if archetype
 end
 
 Character.where(race_id: nil).or(Character.where(background_id: nil)).find_each do |character|
-  character.update_columns(race_id: Race.id_for(character.race), # rubocop:disable Rails/SkipsModelValidations
+  character.update_columns(race_id: Race.visible_to(character.game_id).id_for(character.race), # rubocop:disable Rails/SkipsModelValidations
     background_id: Background.id_for(character.background))
 end

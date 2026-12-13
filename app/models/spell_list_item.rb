@@ -7,7 +7,9 @@ class SpellListItem < ApplicationRecord
   private
 
   def character_can_learn_spell
-    return if spell.archetypes.include?(spell_list.character.archetype.name.to_s)
+    # A homebrew caster casts from the shipped class list it borrows.
+    archetype = spell_list.character.archetype
+    return if spell.archetypes.include?(archetype.try(:spell_list_key) || archetype.name.to_s)
 
     errors.add(:code, "spell is not availble to this character archetype")
   end

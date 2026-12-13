@@ -16,11 +16,42 @@ RSpec.describe Character do
         .with_values(combine_to_hash(Character::ALIGNMENTS))
         .backed_by_column_of_type(:string)
     end
+  end
 
-    it do
-      expect(character).to define_enum_for(:archetype)
-        .with_values(combine_to_hash(Archetypes.names))
-        .backed_by_column_of_type(:string)
+  context "class" do
+    let(:game) { create(:game) }
+
+    it "accepts any shipped class, stored by its own name whatever the case" do
+      character = build(:character, game:, archetype: "Wizard")
+      expect(character).to be_valid
+      expect(character[:archetype]).to eq "wizard"
+    end
+
+    it "accepts the campaign's homebrew class but not another campaign's" do
+      create(:archetype, game:, name: "Blood Hunter")
+      expect(build(:character, game:, archetype: "blood hunter")).to be_valid
+      expect(build(:character, game: create(:game), archetype: "Blood Hunter")).not_to be_valid
+    end
+
+    it "rejects a class nobody made" do
+      character = build(:character, game:, archetype: "Spellsword")
+      expect(character).not_to be_valid
+      expect(character.errors[:archetype].join).to include "Spellsword"
+    end
+
+    it "plays a homebrew class: hit die, saves, spell slots and its label" do
+      hunter = create(:archetype, game:, name: "Blood Hunter", hit_die: "d10")
+      hunter.configure_spellcasting(progression: "pact", ability: "intelligence", spell_list: "warlock")
+      hunter.save!
+      character = create(:character, game:, archetype: "Blood Hunter", level: 5, constitution: 14)
+
+      expect(character.archetype).to eq hunter
+      expect(character.archetype_id).to eq hunter.id
+      expect(character.archetype_label).to eq "Blood Hunter"
+      expect(character.total_hitpoints).to eq((10 + 2) * 5)
+      expect(character.spell_slots_max).to eq [2]
+      expect(character.pact_slot_level).to eq 3
+      expect(character.spell_save_dc).to eq 8 + 3 + 0
     end
   end
 

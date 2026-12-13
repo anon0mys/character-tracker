@@ -6,7 +6,7 @@ module ArchetypeSeeder
 
     Archetypes.names.each do |key|
       archetype = Archetypes.new(key)
-      Archetype.find_or_initialize_by(name: key.to_s).update!(
+      Archetype.core.find_or_initialize_by(name: key.to_s).update!(
         hit_die: archetype.hit_die,
         spellcasting_ability: archetype.spellcasting_ability&.to_s,
         hit_points_at_1st_level: archetype.hit_points_at_1st_level,
@@ -22,10 +22,10 @@ module ArchetypeSeeder
 
     File.foreach(Rails.root.join("lib/seeds/subclass_data.json")) do |line|
       data = JSON.parse(line)
-      archetype = Archetype.find_by(name: data["archetype"])
+      archetype = Archetype.core.find_by(name: data["archetype"])
       next unless archetype
 
-      Subclass.find_or_initialize_by(archetype:, name: data["name"]).update!(
+      Subclass.core.find_or_initialize_by(archetype:, name: data["name"]).update!(
         slug: data["slug"], source: data["source"], description: data["description"],
         features: data["features"] || []
       )

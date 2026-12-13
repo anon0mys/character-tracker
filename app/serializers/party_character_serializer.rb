@@ -4,7 +4,7 @@ class PartyCharacterSerializer < Blueprinter::Base
   fields :id, :name, :level, :current_hitpoints, :total_hitpoints, :user_id
 
   field :archetype do |character, _options|
-    character.archetype.name.to_s.capitalize
+    character.archetype_label
   end
 
   # Who plays them, as other members see it.

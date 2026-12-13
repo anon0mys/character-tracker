@@ -24,16 +24,23 @@ class CharacterSerializer < Blueprinter::Base
     character.archetype.try(:subclass_label)
   end
 
+  # Shipped subclasses plus the campaign's homebrew ones.
   field :subclass_options do |character, _options|
     a = character.archetype
-    a.respond_to?(:subclasses) ? a.subclasses.order(:name).pluck(:name) : []
+    a.respond_to?(:subclasses_for) ? a.subclasses_for(character.game_id).pluck(:name) : []
   end
 
   field :subclass_details do |character, _options|
     a = character.archetype
-    next [] unless a.respond_to?(:subclasses)
+    next [] unless a.respond_to?(:subclasses_for)
 
-    a.subclasses.order(:name).map { |sc| { name: sc.name, description: sc.description } }
+    a.subclasses_for(character.game_id).map do |sc|
+      { name: sc.name, description: sc.description, homebrew: sc.homebrew? }
+    end
+  end
+
+  field :archetype_homebrew do |character, _options|
+    character.archetype.try(:homebrew?) || false
   end
 
   field :race_details do |character, _options|
@@ -41,7 +48,7 @@ class CharacterSerializer < Blueprinter::Base
     next nil unless race
 
     {
-      size: race.size, speed: race.speed, source: race.source,
+      size: race.size, speed: race.speed, source: race.source, homebrew: race.homebrew?,
       traits: race.traits, subraces: race.all_subraces.pluck("name")
     }
   end
@@ -87,8 +94,9 @@ class CharacterSerializer < Blueprinter::Base
     end
   end
 
+  # "Wizard", or a homebrew class's name as its campaign wrote it.
   field :archetype do |character, _options|
-    character.archetype.name.to_s.capitalize
+    character.archetype_label
   end
 
   field :alignment do |character, _options|

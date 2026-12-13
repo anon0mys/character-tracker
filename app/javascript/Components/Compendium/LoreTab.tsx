@@ -3,6 +3,7 @@ import { Loader2, Plus, Search } from "lucide-react";
 import { ILoreEntryType } from "../../Api";
 import { Button, Input } from "../ui";
 import { cn } from "../../lib/utils";
+import HomebrewMark from "../Shared/HomebrewMark";
 
 const HOMEBREW = "homebrew";
 
@@ -14,13 +15,6 @@ interface LoreTabProps {
   /** Write homebrew lore; missing when no campaign is picked. */
   onNew?: () => void;
 }
-
-/** The small "Homebrew" mark on the campaign's own lore. */
-const HomebrewMark = () => (
-  <span className="ml-2 rounded-[5px] bg-arcane-soft px-[5px] py-[1px] align-[2px] font-mono text-[9.5px] uppercase tracking-[0.08em] text-arcane-ink">
-    Homebrew
-  </span>
-);
 
 /**
  * How well an entry matches a search: its name or other names first, then its

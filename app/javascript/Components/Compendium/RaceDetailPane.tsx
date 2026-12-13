@@ -1,5 +1,8 @@
 import React from "react";
 import { IRaceType, IRaceTrait, IRaceSubrace, IRaceVersion } from "../../Api";
+import { Pencil } from "lucide-react";
+import { Button } from "../ui";
+import HomebrewMark from "../Shared/HomebrewMark";
 import PaneBack from "./PaneBack";
 
 const Caption = ({ children }: { children: React.ReactNode }) => (
@@ -52,22 +55,40 @@ const Version = ({ version }: { version: IRaceVersion }) => (
 const RaceDetailPane = ({
   race,
   onClose,
+  onEdit,
 }: {
   race: IRaceType;
   onClose: () => void;
+  /** Edit the campaign's own (homebrew) race. */
+  onEdit?: (race: IRaceType) => void;
 }) => (
   <div className="flex min-h-0 flex-col gap-4 overflow-y-auto">
     <PaneBack onBack={onClose} label="Back to races" />
-    <div className="flex items-start gap-2">
+    <div className="flex items-start justify-between gap-3">
       <div className="flex flex-col gap-[3px]">
         <h2 className="font-display text-[26px] font-semibold leading-tight">
           {race.name}
+          {race.game_id && <HomebrewMark />}
         </h2>
-        <span className="text-[13px] italic text-foreground-2">
-          {race.category}
-          {race.source ? ` · ${race.source}` : ""}
-        </span>
+        {!race.game_id && (
+          <span className="text-[13px] italic text-foreground-2">
+            {race.category}
+            {race.source ? ` · ${race.source}` : ""}
+          </span>
+        )}
       </div>
+      {race.game_id && onEdit && (
+        <Button
+          type="button"
+          variant="outline"
+          size="sm"
+          className="min-h-9 flex-shrink-0 gap-1"
+          onClick={() => onEdit(race)}
+        >
+          <Pencil className="h-[14px] w-[14px]" />
+          Edit
+        </Button>
+      )}
     </div>
 
     <div className="grid grid-cols-2 gap-[10px]">
@@ -112,6 +133,13 @@ const RaceDetailPane = ({
     {race.alternate_versions.map((v, i) => (
       <Version key={i} version={v} />
     ))}
+
+    {race.game_id && (
+      <p className="border-t border-hairline pt-3 text-[11.5px] text-muted-foreground">
+        A homebrew race written by this campaign's players. Only its members see
+        it.
+      </p>
+    )}
   </div>
 );
 
