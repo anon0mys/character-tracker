@@ -47,7 +47,7 @@ module Api
       end
 
       def validated_spell
-        Spell.find(spell_params[:id])
+        Spell.visible_to(@character.game_id).find(spell_params[:id])
       end
 
       def spell_params

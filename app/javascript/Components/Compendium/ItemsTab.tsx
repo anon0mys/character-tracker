@@ -1,11 +1,12 @@
 import React, { useEffect, useRef, useState } from "react";
-import { Button, Input } from "../ui";
+import { Input } from "../ui";
 import { ItemForm } from "../Items";
 import { useAuth } from "../../Auth";
 import { useError } from "../../Errors";
 import { Client, IItemType } from "../../Api";
 import { cn } from "../../lib/utils";
 import { Search, X } from "lucide-react";
+import HomebrewButton from "./homebrew/HomebrewButton";
 
 const cols =
   "grid grid-cols-[2.2fr_1fr_1.4fr] gap-3 lg:grid-cols-[2.2fr_1fr_1fr_1.4fr_1.4fr]";
@@ -24,8 +25,14 @@ export const HomebrewBadge = () => (
   </span>
 );
 
-const query = (search: string, source: SourceFilter, tag: string | null) => {
+const query = (
+  search: string,
+  source: SourceFilter,
+  tag: string | null,
+  gameId?: number | null,
+) => {
   const params = new URLSearchParams();
+  if (gameId) params.set("game_id", String(gameId));
   if (search) params.set("name", search);
   if (source !== "all") params.set("homebrew", String(source === "homebrew"));
   if (tag) params.set("tag", tag);
@@ -36,9 +43,15 @@ const query = (search: string, source: SourceFilter, tag: string | null) => {
 const ItemsTab = ({
   onSelect,
   selectedId,
+  gameId,
+  version,
 }: {
   onSelect?: (i: IItemType) => void;
   selectedId?: number | null;
+  /** The campaign whose homebrew items to include (and add to). */
+  gameId?: number | null;
+  /** Bumped after a homebrew edit so the list refetches. */
+  version?: number;
 }) => {
   const [isOpen, setIsOpen] = useState(false);
   const [loading, setLoading] = useState(false);
@@ -55,7 +68,7 @@ const ItemsTab = ({
   const fetchItems = (name = search) => {
     setLoading(true);
     client
-      .get({ path: query(name, source, tag), token: auth.getToken() })
+      .get({ path: query(name, source, tag, gameId), token: auth.getToken() })
       .then((response) => {
         setItems(response.data);
         setCount(response.count ?? null);
@@ -66,7 +79,7 @@ const ItemsTab = ({
 
   useEffect(() => {
     if (!isOpen) fetchItems();
-  }, [isOpen, source, tag]); // eslint-disable-line react-hooks/exhaustive-deps
+  }, [isOpen, source, tag, gameId, version]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const onSearch = (e: React.ChangeEvent<HTMLInputElement>) => {
     setSearch(e.target.value);
@@ -86,9 +99,9 @@ const ItemsTab = ({
             className="min-h-[40px] pl-9"
           />
         </div>
-        <Button onClick={() => setIsOpen(true)} className="min-h-[40px]">
-          Add homebrew item
-        </Button>
+        {gameId && (
+          <HomebrewButton onClick={() => setIsOpen(true)} what="item" />
+        )}
       </div>
 
       <div className="flex flex-wrap items-center gap-2">
@@ -200,7 +213,7 @@ const ItemsTab = ({
         </div>
       </div>
 
-      <ItemForm open={isOpen} close={() => setIsOpen(false)} />
+      {isOpen && <ItemForm open close={() => setIsOpen(false)} />}
     </div>
   );
 };

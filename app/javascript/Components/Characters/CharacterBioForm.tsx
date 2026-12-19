@@ -26,6 +26,7 @@ const capitalize = (s: string) => s.charAt(0).toUpperCase() + s.slice(1);
 interface BackgroundOption {
   name: string;
   source?: string | null;
+  homebrew?: boolean;
 }
 
 const alignmentOptions = [
@@ -55,11 +56,16 @@ const CharacterBioForm = () => {
   useEffect(() => {
     const token = auth.getToken();
     client
-      .get({ path: "/backgrounds/options", token })
+      .get({
+        path: game?.id
+          ? `/backgrounds/options?game_id=${game.id}`
+          : "/backgrounds/options",
+        token,
+      })
       .then((r) => setBackgroundOptions(r.data ?? []))
       .catch(() => setBackgroundOptions([]));
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, []);
+  }, [game?.id]);
 
   // The form holds what the sheet shows ("Wizard", "Blood Hunter"); the
   // server stores the class by its own name.

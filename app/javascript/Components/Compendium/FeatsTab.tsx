@@ -5,15 +5,29 @@ import { useError } from "../../Errors";
 import { Input, Button } from "../ui";
 import { Search, Loader2 } from "lucide-react";
 import { cn } from "../../lib/utils";
+import HomebrewMark from "../Shared/HomebrewMark";
+import HomebrewButton from "./homebrew/HomebrewButton";
 
 const cols = "grid grid-cols-[1.6fr_1.8fr_1.4fr] gap-3";
 
 interface FeatsTabProps {
   onSelect: (f: IFeatType) => void;
   selectedId?: number | null;
+  /** The campaign whose homebrew feats to include. */
+  gameId?: number | null;
+  /** Bumped after a homebrew save so the list refetches. */
+  version?: number;
+  /** Add a homebrew feat; missing when no campaign is picked. */
+  onNew?: () => void;
 }
 
-const FeatsTab = ({ onSelect, selectedId }: FeatsTabProps) => {
+const FeatsTab = ({
+  onSelect,
+  selectedId,
+  gameId,
+  version,
+  onNew,
+}: FeatsTabProps) => {
   const [feats, setFeats] = useState<IFeatType[]>([]);
   const [loading, setLoading] = useState(true);
   const [pagination, setPagination] = useState<IPaginationType>({
@@ -26,10 +40,11 @@ const FeatsTab = ({ onSelect, selectedId }: FeatsTabProps) => {
   const errors = useError();
   const timeoutRef = useRef<ReturnType<typeof setTimeout>>();
 
-  const fetchFeats = (page = 1) => {
+  const fetchFeats = (page = 1, name = search) => {
     setLoading(true);
     let path = `/feats?page=${page}`;
-    if (search) path += `&name=${search}`;
+    if (gameId) path += `&game_id=${gameId}`;
+    if (name) path += `&name=${encodeURIComponent(name)}`;
     client
       .get({ path, token: auth.getToken() })
       .then((res) => {
@@ -42,13 +57,13 @@ const FeatsTab = ({ onSelect, selectedId }: FeatsTabProps) => {
   };
 
   useEffect(() => {
-    fetchFeats();
-  }, []); // eslint-disable-line react-hooks/exhaustive-deps
+    fetchFeats(pagination.page || 1);
+  }, [gameId, version]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const onSearch = (e: React.ChangeEvent<HTMLInputElement>) => {
     setSearch(e.target.value);
     clearTimeout(timeoutRef.current);
-    timeoutRef.current = setTimeout(() => fetchFeats(1), 300);
+    timeoutRef.current = setTimeout(() => fetchFeats(1, e.target.value), 300);
   };
 
   const page = pagination.page || 1;
@@ -56,14 +71,17 @@ const FeatsTab = ({ onSelect, selectedId }: FeatsTabProps) => {
 
   return (
     <div className="flex min-h-0 flex-grow flex-col gap-3">
-      <div className="relative min-w-[200px]">
-        <Search className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
-        <Input
-          placeholder="Search feats…"
-          value={search}
-          onChange={onSearch}
-          className="min-h-[40px] pl-9"
-        />
+      <div className="flex gap-2">
+        <div className="relative min-w-0 flex-grow">
+          <Search className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
+          <Input
+            placeholder="Search feats…"
+            value={search}
+            onChange={onSearch}
+            className="min-h-[40px] pl-9"
+          />
+        </div>
+        {onNew && <HomebrewButton onClick={onNew} what="feat" />}
       </div>
 
       <div className="flex min-h-0 flex-grow flex-col overflow-hidden rounded-2xl border border-border bg-card">
@@ -95,7 +113,10 @@ const FeatsTab = ({ onSelect, selectedId }: FeatsTabProps) => {
                     : "hover:bg-secondary",
                 )}
               >
-                <span className="text-[14px] font-semibold">{f.name}</span>
+                <span className="min-w-0 text-[14px] font-semibold">
+                  {f.name}
+                  {f.game_id && <HomebrewMark />}
+                </span>
                 <span className="truncate text-[13px] text-foreground-2">
                   {f.prerequisite || "—"}
                 </span>

@@ -45,7 +45,7 @@ Rails.application.routes.draw do
       resources :feats, only: [:index]
       resources :rules, only: [:index]
       resources :lore_entries, only: [:index], path: "lore"
-      resources :items, only: %i[index create update]
+      resources :items, only: [:index]
       resources :games, only: %i[index show create update destroy] do
         resources :journal_entries, only: %i[index show create update destroy] do
           post :merge, on: :collection
@@ -56,6 +56,12 @@ Rails.application.routes.draw do
         resources :archetypes, only: %i[create update destroy], controller: "game_archetypes"
         resources :subclasses, only: %i[create update destroy], controller: "game_subclasses"
         resources :races, only: %i[create update destroy], controller: "game_races"
+        resources :monsters, only: %i[create update destroy], controller: "game_monsters"
+        resources :spells, only: %i[create update destroy], controller: "game_spells"
+        resources :feats, only: %i[create update destroy], controller: "game_feats"
+        resources :backgrounds, only: %i[create update destroy], controller: "game_backgrounds"
+        resources :items, only: %i[create update destroy], controller: "game_items"
+        resources :rules, only: %i[create update destroy], controller: "game_rules"
         resources :journal_mentions, only: [:index]
         resources :untagged_mentions, only: %i[index create]
         get :journal_important, to: "journal_important#index"

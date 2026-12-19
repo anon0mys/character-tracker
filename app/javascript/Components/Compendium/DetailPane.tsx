@@ -5,6 +5,10 @@ import { Button } from "../ui";
 import { Plus } from "lucide-react";
 import { MentionedInJournal } from "../Journal";
 import PaneBack from "./PaneBack";
+import HomebrewMark from "../Shared/HomebrewMark";
+import EditHomebrewButton, {
+  CopyToHomebrewButton,
+} from "./homebrew/EditHomebrewButton";
 
 const facts = (spell: ISpellType) => [
   { label: "Casting time", value: spell.casting_time },
@@ -21,23 +25,32 @@ const facts = (spell: ISpellType) => [
 interface DetailPaneProps {
   spell: ISpellType;
   onClose: () => void;
+  /** Edit the campaign's own (homebrew) spell. */
+  onEdit?: (spell: ISpellType) => void;
+  /** Start a homebrew spell from this one. */
+  onCopy?: (spell: ISpellType) => void;
 }
 
-const DetailPane = ({ spell, onClose }: DetailPaneProps) => {
+const DetailPane = ({ spell, onClose, onEdit, onCopy }: DetailPaneProps) => {
   const [addOpen, setAddOpen] = useState(false);
 
   return (
     <div className="flex min-h-0 flex-col gap-4 overflow-y-auto">
       <PaneBack onBack={onClose} label="Back to spells" />
-      <div className="flex items-start gap-2">
+      <div className="flex items-start justify-between gap-3">
         <div className="flex flex-col gap-[3px]">
           <h2 className="font-display text-[26px] font-semibold leading-tight">
             {spell.name}
+            {spell.game_id && <HomebrewMark />}
           </h2>
           <span className="text-[14px] italic text-foreground-2">
-            Level {spell.level} · {spell.school}
+            Level <span className="font-mono">{spell.level}</span> ·{" "}
+            {spell.school}
           </span>
         </div>
+        {spell.game_id
+          ? onEdit && <EditHomebrewButton onClick={() => onEdit(spell)} />
+          : onCopy && <CopyToHomebrewButton onClick={() => onCopy(spell)} />}
       </div>
 
       <div className="grid grid-cols-2 gap-[10px]">

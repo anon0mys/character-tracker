@@ -18,7 +18,6 @@ class Race < ApplicationRecord
   scope :size_eq, ->(size) { where(size:) }
   scope :source_eq, ->(source) { where("source ILIKE ?", "%#{source}%") }
   scope :id_eq, ->(id) { where(id:) }
-  scope :homebrew_eq, ->(flag) { ActiveModel::Type::Boolean.new.cast(flag) ? where.not(game_id: nil) : core }
 
   # Subraces from the primary entry plus every alternate-source version.
   def all_subraces

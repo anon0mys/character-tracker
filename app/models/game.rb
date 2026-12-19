@@ -18,6 +18,12 @@ class Game < ApplicationRecord
   has_many :subclasses, dependent: :delete_all
   has_many :archetypes, dependent: :delete_all
   has_many :races, dependent: :delete_all
+  has_many :monsters, dependent: :destroy
+  has_many :spells, dependent: :destroy
+  has_many :feats, dependent: :destroy
+  has_many :backgrounds, dependent: :destroy
+  has_many :items, dependent: :destroy
+  has_many :rules, dependent: :delete_all
   has_many :user_games
   has_many :game_invites, dependent: :destroy
   has_many :users, through: :user_games

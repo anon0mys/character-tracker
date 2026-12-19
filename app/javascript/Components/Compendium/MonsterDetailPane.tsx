@@ -2,6 +2,10 @@ import React from "react";
 import { MentionedInJournal } from "../Journal";
 import { IMonsterType, IMonsterAction } from "../../Api";
 import PaneBack from "./PaneBack";
+import HomebrewMark from "../Shared/HomebrewMark";
+import EditHomebrewButton, {
+  CopyToHomebrewButton,
+} from "./homebrew/EditHomebrewButton";
 
 const mod = (score?: number) => {
   if (score == null) return "";
@@ -52,18 +56,25 @@ const ABIL: [keyof IMonsterType, string][] = [
 const MonsterDetailPane = ({
   monster,
   onClose,
+  onEdit,
+  onCopy,
 }: {
   monster: IMonsterType;
   onClose: () => void;
+  /** Edit the campaign's own (homebrew) monster. */
+  onEdit?: (monster: IMonsterType) => void;
+  /** Start a homebrew monster from this stat block. */
+  onCopy?: (monster: IMonsterType) => void;
 }) => {
   const sb = monster.stat_block ?? {};
   return (
     <div className="flex min-h-0 flex-col gap-4 overflow-y-auto">
       <PaneBack onBack={onClose} label="Back to monsters" />
-      <div className="flex items-start gap-2">
+      <div className="flex items-start justify-between gap-3">
         <div className="flex flex-col gap-[3px]">
           <h2 className="font-display text-[26px] font-semibold leading-tight">
             {monster.name}
+            {monster.game_id && <HomebrewMark />}
           </h2>
           <span className="text-[13px] italic text-foreground-2">
             {monster.size} {monster.creature_type}
@@ -71,6 +82,9 @@ const MonsterDetailPane = ({
             {monster.alignment}
           </span>
         </div>
+        {monster.game_id
+          ? onEdit && <EditHomebrewButton onClick={() => onEdit(monster)} />
+          : onCopy && <CopyToHomebrewButton onClick={() => onCopy(monster)} />}
       </div>
 
       <div className="grid grid-cols-3 gap-[10px]">
