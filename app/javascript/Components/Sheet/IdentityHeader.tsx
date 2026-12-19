@@ -1,9 +1,7 @@
-import React from "react";
+import React, { useState } from "react";
 import { NavLink, Link } from "react-router-dom";
 import { Edit } from "lucide-react";
-import { ICharacterType, Client } from "../../Api";
-import { useAuth } from "../../Auth";
-import { useError } from "../../Errors";
+import { ICharacterType } from "../../Api";
 import {
   DropdownMenu,
   DropdownMenuTrigger,
@@ -13,6 +11,7 @@ import {
 import { cn } from "../../lib/utils";
 import initials from "../Shell/initials";
 import { useSheetAccess } from "./SheetAccess";
+import RestDialog, { RestType } from "./RestDialog";
 
 interface IdentityHeaderProps {
   character: ICharacterType;
@@ -20,10 +19,8 @@ interface IdentityHeaderProps {
 }
 
 const IdentityHeader = ({ character, onRested }: IdentityHeaderProps) => {
-  const auth = useAuth();
-  const client = Client();
-  const errors = useError();
   const { readOnly } = useSheetAccess();
+  const [resting, setResting] = useState<RestType | null>(null);
   const id = character.id;
 
   const meta = [
@@ -35,18 +32,6 @@ const IdentityHeader = ({ character, onRested }: IdentityHeaderProps) => {
   ]
     .filter(Boolean)
     .join(" · ");
-
-  const rest = (type: "short" | "long") => {
-    if (!id) return;
-    client
-      .post({
-        path: `/characters/${id}/rest`,
-        payload: { type },
-        token: auth.getToken(),
-      })
-      .then((response) => onRested(response.data))
-      .catch((err) => errors.setError(err));
-  };
 
   const segment =
     "flex min-h-[38px] items-center rounded-lg px-[14px] text-[13px] no-underline";
@@ -128,15 +113,21 @@ const IdentityHeader = ({ character, onRested }: IdentityHeaderProps) => {
               </button>
             </DropdownMenuTrigger>
             <DropdownMenuContent align="end">
-              <DropdownMenuItem onClick={() => rest("short")}>
+              <DropdownMenuItem onClick={() => setResting("short")}>
                 Short rest
               </DropdownMenuItem>
-              <DropdownMenuItem onClick={() => rest("long")}>
+              <DropdownMenuItem onClick={() => setResting("long")}>
                 Long rest
               </DropdownMenuItem>
             </DropdownMenuContent>
           </DropdownMenu>
         )}
+        <RestDialog
+          character={character}
+          type={resting}
+          onClose={() => setResting(null)}
+          onRested={onRested}
+        />
       </div>
     </div>
   );

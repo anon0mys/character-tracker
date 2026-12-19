@@ -30,6 +30,7 @@ interface ICharacterStats {
   speed: number;
   initiativeBonus: number;
   acBonus: number;
+  hpAdjustment: number;
   proficiencies: AbilityTypes[];
 }
 

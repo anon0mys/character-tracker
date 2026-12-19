@@ -73,15 +73,15 @@ module Api
 
       def rest
         @character = current_user.characters.find(params[:character_id])
-        case params[:type]
-        when "short"
-          @character.take_short_rest!
-        when "long"
-          @character.take_long_rest!
-        else
-          return render json: { errors: ["type must be 'short' or 'long'"] }, status: :unprocessable_entity
-        end
-        render json: CharacterSerializer.render(@character.reload, root: :data)
+        summary = case params[:type]
+                  when "short"
+                    @character.take_short_rest!(hit_dice: params[:hit_dice], roll: params[:hit_dice_roll])
+                  when "long"
+                    @character.take_long_rest!
+                  else
+                    return render json: { errors: ["type must be 'short' or 'long'"] }, status: :unprocessable_entity
+                  end
+        render json: CharacterSerializer.render(@character.reload, root: :data, meta: { summary: })
       end
 
       private
@@ -109,6 +109,7 @@ module Api
           :current_hitpoints,
           :temp_hitpoints,
           :max_hitpoints_bonus,
+          :hp_adjustment,
           :hit_dice_remaining,
           :inspiration,
           :death_save_successes,

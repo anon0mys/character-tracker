@@ -119,6 +119,14 @@ interface ICharacterType {
   current_hitpoints: number;
   max_hitpoints: number;
   max_hitpoints_bonus: number;
+  /** Lasting max HP change on top of the level formula (rolled HP, Tough). */
+  hp_adjustment?: number;
+  ac_bonus?: number;
+  initiative_bonus?: number;
+  /** Speed before the active loadout's bonus. */
+  base_speed?: number;
+  /** "intelligence", or null for a class that doesn't cast. */
+  spellcasting_ability?: string | null;
   temp_hitpoints: number;
   hit_dice_remaining: number | null;
   hit_die_type: string;

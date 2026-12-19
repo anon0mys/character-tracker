@@ -93,6 +93,29 @@ const CharacterStatsForm = () => {
       />
       <FormField
         control={form.control}
+        name="hpAdjustment"
+        render={({ field }) => (
+          <FormItem className="flex-1 min-w-[150px]">
+            <FormLabel>Max HP adjustment</FormLabel>
+            <FormControl>
+              <Input
+                type="number"
+                placeholder="0"
+                {...field}
+                value={field.value || ""}
+                onChange={(e) => field.onChange(parseInt(e.target.value) || 0)}
+              />
+            </FormControl>
+            <p className="text-[12px] text-muted-foreground">
+              Added to the average-per-level max. Use it for rolled HP, Tough or
+              a Hill Dwarf.
+            </p>
+            <FormMessage />
+          </FormItem>
+        )}
+      />
+      <FormField
+        control={form.control}
         name="proficiencies"
         render={() => (
           <FormItem className="flex-1 min-w-[200px]">

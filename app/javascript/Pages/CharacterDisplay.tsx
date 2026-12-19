@@ -17,6 +17,7 @@ import {
   RightPanel,
   LoadoutBar,
   PinnedHp,
+  VitalsCard,
   SheetAccessProvider,
   ReadOnlyFieldset,
   ReadOnlyBanner,
@@ -233,7 +234,14 @@ const CharacterDisplay = () => {
             ))}
           </div>
           <div className="px-4 pt-3">
-            {mobileSection === "combat" && <CombatCard character={character} />}
+            {mobileSection === "combat" && (
+              <div className="flex flex-col gap-3">
+                <ReadOnlyFieldset>
+                  <VitalsCard character={character} patch={patch} />
+                </ReadOnlyFieldset>
+                <CombatCard character={character} />
+              </div>
+            )}
             {mobileSection === "abilities" && (
               <AbilitiesCard character={character} />
             )}
