@@ -228,7 +228,7 @@ const PartyPanel = ({
           </span>
         </span>
         <span className="font-mono text-[13px] text-foreground-2">
-          {c.current_hitpoints}/{c.total_hitpoints}
+          {c.current_hitpoints}/{c.max_hitpoints}
         </span>
       </Link>
     ))}

@@ -48,7 +48,7 @@ RSpec.describe Character do
       expect(character.archetype).to eq hunter
       expect(character.archetype_id).to eq hunter.id
       expect(character.archetype_label).to eq "Blood Hunter"
-      expect(character.total_hitpoints).to eq((10 + 2) * 5)
+      expect(character.total_hitpoints).to eq(12 + (4 * (6 + 2)))
       expect(character.spell_slots_max).to eq [2]
       expect(character.pact_slot_level).to eq 3
       expect(character.spell_save_dc).to eq 8 + 3 + 0
@@ -74,6 +74,44 @@ RSpec.describe Character do
 
     it "falls back current_hitpoints to max_hitpoints when unset" do
       expect(character.current_hitpoints).to eq character.max_hitpoints
+    end
+
+    it "takes the whole die at 1st level and the average after" do
+      wizard = create(:character, archetype: "wizard", level: 1, constitution: 14)
+      expect(wizard.total_hitpoints).to eq 6 + 2
+      wizard.update!(level: 4)
+      expect(wizard.total_hitpoints).to eq 8 + (3 * (4 + 2))
+    end
+
+    it "never gives less than 1 hit point a level" do
+      frail = create(:character, archetype: "wizard", level: 3, constitution: 1)
+      expect(frail.total_hitpoints).to eq 1 + 1 + 1
+    end
+
+    it "adds a lasting hp_adjustment to the max" do
+      base = character.total_hitpoints
+      character.update!(hp_adjustment: 10)
+      expect(character.total_hitpoints).to eq base + 10
+    end
+
+    it "never reports current hit points above the max" do
+      character.update!(current_hitpoints: character.max_hitpoints + 40)
+      expect(character.current_hitpoints).to eq character.max_hitpoints
+    end
+  end
+
+  context "passive perception" do
+    let(:character) { create(:character, level: 5, wisdom: 14, proficiencies: []) }
+
+    it "is 10 + Wis without proficiency" do
+      expect(character.perception).to eq 12
+    end
+
+    it "adds proficiency and expertise in Perception" do
+      character.update!(proficiencies: [:perception])
+      expect(character.perception).to eq 15
+      character.update!(expertise: ["perception"])
+      expect(character.perception).to eq 18
     end
   end
 
@@ -120,6 +158,13 @@ RSpec.describe Character do
       expect(character.death_save_successes).to eq 0
       expect(character.death_save_failures).to eq 0
       expect(character.exhaustion).to eq 1
+    end
+
+    it "long rest keeps the lasting hp_adjustment" do
+      character.update!(hp_adjustment: 8)
+      character.take_long_rest!
+      expect(character.reload.hp_adjustment).to eq 8
+      expect(character.current_hitpoints).to eq character.total_hitpoints
     end
 
     it "long rest recovers floor(level/2) hit dice, min 1, capped at level" do

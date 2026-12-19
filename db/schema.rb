@@ -10,7 +10,7 @@
 #
 # It's strongly recommended that you check this file into your version control system.
 
-ActiveRecord::Schema.define(version: 2026_12_13_120000) do
+ActiveRecord::Schema.define(version: 2026_12_19_210000) do
 
   # These are extensions that must be enabled in order to support this database
   enable_extension "plpgsql"
@@ -171,6 +171,7 @@ ActiveRecord::Schema.define(version: 2026_12_13_120000) do
     t.bigint "race_id"
     t.bigint "background_id"
     t.string "subrace"
+    t.integer "hp_adjustment", default: 0, null: false
     t.index ["archetype_id"], name: "index_characters_on_archetype_id"
     t.index ["background_id"], name: "index_characters_on_background_id"
     t.index ["current_spell_list_id"], name: "index_characters_on_current_spell_list_id"

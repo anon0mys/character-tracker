@@ -2,7 +2,7 @@ import React, { useState } from "react";
 import { Minus, Plus } from "lucide-react";
 import { ICharacterType } from "../../Api";
 import { cn } from "../../lib/utils";
-import { clamp } from "./format";
+import useHpActions from "./useHpActions";
 import { getPinHp } from "../Shell/appearance";
 
 interface PinnedHpProps {
@@ -23,7 +23,7 @@ const injuryStyles: Record<string, string> = {
 // the fixed top bar) when the viewer keeps the "pin HP" preference on.
 const PinnedHp = ({ character, patch }: PinnedHpProps) => {
   const [amount, setAmount] = useState("1");
-  const total = character.total_hitpoints || 0;
+  const total = character.max_hitpoints || 0;
   const current = character.current_hitpoints || 0;
   const temp = character.temp_hitpoints || 0;
   const thresholds = character.hp_thresholds ?? {
@@ -31,10 +31,9 @@ const PinnedHp = ({ character, patch }: PinnedHpProps) => {
     mangled: 0.25,
   };
   const delta = Math.max(0, parseInt(amount, 10) || 0);
-  const setHp = (n: number) =>
-    patch({ current_hitpoints: clamp(n, 0, total) }, { debounce: false });
+  const { damage, heal } = useHpActions(character, patch);
   const pct = total > 0 ? (current / total) * 100 : 0;
-  const tempPct = total > 0 ? (temp / total) * 100 : 0;
+  const tempPct = total > 0 ? Math.min(100 - pct, (temp / total) * 100) : 0;
 
   return (
     <div
@@ -94,7 +93,7 @@ const PinnedHp = ({ character, patch }: PinnedHpProps) => {
       <button
         type="button"
         aria-label="Take damage"
-        onClick={() => setHp(current - delta)}
+        onClick={() => damage(delta)}
         className="flex h-[46px] w-[46px] flex-shrink-0 items-center justify-center rounded-xl border border-harm/30 bg-harm-soft text-harm"
       >
         <Minus className="h-5 w-5" />
@@ -102,7 +101,7 @@ const PinnedHp = ({ character, patch }: PinnedHpProps) => {
       <button
         type="button"
         aria-label="Heal"
-        onClick={() => setHp(current + delta)}
+        onClick={() => heal(delta)}
         className="flex h-[46px] w-[46px] flex-shrink-0 items-center justify-center rounded-xl border border-vitality/30 bg-vitality-soft text-vitality-ink"
       >
         <Plus className="h-5 w-5" />
