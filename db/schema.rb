@@ -10,7 +10,7 @@
 #
 # It's strongly recommended that you check this file into your version control system.
 
-ActiveRecord::Schema.define(version: 2026_12_19_210000) do
+ActiveRecord::Schema.define(version: 2026_12_19_230000) do
 
   # These are extensions that must be enabled in order to support this database
   enable_extension "plpgsql"
@@ -455,6 +455,21 @@ ActiveRecord::Schema.define(version: 2026_12_19_210000) do
     t.index ["location_id"], name: "index_npcs_on_location_id"
   end
 
+  create_table "quests", force: :cascade do |t|
+    t.bigint "game_id", null: false
+    t.string "name", null: false
+    t.string "status", default: "open", null: false
+    t.text "description"
+    t.string "reward"
+    t.bigint "giver_id"
+    t.bigint "location_id"
+    t.datetime "created_at", precision: 6, null: false
+    t.datetime "updated_at", precision: 6, null: false
+    t.index ["game_id"], name: "index_quests_on_game_id"
+    t.index ["giver_id"], name: "index_quests_on_giver_id"
+    t.index ["location_id"], name: "index_quests_on_location_id"
+  end
+
   create_table "races", force: :cascade do |t|
     t.string "name", null: false
     t.string "slug"
@@ -605,6 +620,9 @@ ActiveRecord::Schema.define(version: 2026_12_19_210000) do
   add_foreign_key "monsters", "games"
   add_foreign_key "npcs", "games"
   add_foreign_key "npcs", "locations"
+  add_foreign_key "quests", "games"
+  add_foreign_key "quests", "locations", on_delete: :nullify
+  add_foreign_key "quests", "npcs", column: "giver_id", on_delete: :nullify
   add_foreign_key "races", "games"
   add_foreign_key "rules", "games"
   add_foreign_key "spells", "games"

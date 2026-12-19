@@ -19,6 +19,7 @@ class JournalMentionTarget
     when "Character" then game.characters
     when "Npc" then game.npcs
     when "Location" then game.locations
+    when "Quest" then game.quests
     when "LoreEntry" then LoreEntry.visible_to(game)
     else type.constantize
     end
