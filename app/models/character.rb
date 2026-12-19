@@ -37,6 +37,7 @@ class Character < ApplicationRecord
   has_many :character_trackers, class_name: "Character::Tracker", dependent: :destroy
   has_many :features, dependent: :destroy
   has_many :loadouts, dependent: :destroy
+  has_many :level_ups, dependent: :destroy
   has_many :journal_mentions, as: :mentionable, dependent: :destroy
 
   validate :current_spell_list_belongs_to_character, if: -> { current_spell_list_id.present? }

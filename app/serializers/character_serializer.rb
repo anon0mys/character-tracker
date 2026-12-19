@@ -17,6 +17,13 @@ class CharacterSerializer < Blueprinter::Base
   association :character_trackers, blueprint: Character::TrackerSerializer
   association :loadouts, blueprint: LoadoutSerializer
 
+  # Level-ups the player hasn't looked at, or whose ability score increase
+  # or feat they still have to pick.
+  field :pending_level_ups do |character, _options|
+    pending = character.level_ups.latest_first.includes(:user).select(&:pending?)
+    LevelUpSerializer.render_as_hash(pending)
+  end
+
   field :active_loadout_id do |character, _options|
     character.active_loadout&.id
   end

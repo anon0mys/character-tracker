@@ -10,7 +10,7 @@
 #
 # It's strongly recommended that you check this file into your version control system.
 
-ActiveRecord::Schema.define(version: 2026_12_19_210000) do
+ActiveRecord::Schema.define(version: 2026_12_19_220000) do
 
   # These are extensions that must be enabled in order to support this database
   enable_extension "plpgsql"
@@ -364,6 +364,28 @@ ActiveRecord::Schema.define(version: 2026_12_19_210000) do
     t.index ["game_id"], name: "index_journal_page_imports_on_game_id"
   end
 
+  create_table "level_ups", force: :cascade do |t|
+    t.bigint "character_id", null: false
+    t.bigint "game_id", null: false
+    t.bigint "user_id", null: false
+    t.integer "from_level", null: false
+    t.integer "to_level", null: false
+    t.integer "hp_gained", null: false
+    t.integer "hp_roll"
+    t.integer "hp_adjustment_delta", default: 0, null: false
+    t.string "previous_subclass"
+    t.string "subclass"
+    t.boolean "ability_choice", default: false, null: false
+    t.jsonb "choice", default: {}, null: false
+    t.datetime "seen_at"
+    t.datetime "chosen_at"
+    t.datetime "created_at", precision: 6, null: false
+    t.datetime "updated_at", precision: 6, null: false
+    t.index ["character_id"], name: "index_level_ups_on_character_id"
+    t.index ["game_id"], name: "index_level_ups_on_game_id"
+    t.index ["user_id"], name: "index_level_ups_on_user_id"
+  end
+
   create_table "loadouts", force: :cascade do |t|
     t.bigint "character_id", null: false
     t.string "name", null: false
@@ -577,6 +599,9 @@ ActiveRecord::Schema.define(version: 2026_12_19_210000) do
   add_foreign_key "journal_page_import_pages", "journal_page_imports"
   add_foreign_key "journal_page_imports", "games"
   add_foreign_key "journal_page_imports", "users", column: "created_by_id"
+  add_foreign_key "level_ups", "characters"
+  add_foreign_key "level_ups", "games"
+  add_foreign_key "level_ups", "users"
   add_foreign_key "loadouts", "characters"
   add_foreign_key "locations", "games"
   add_foreign_key "locations", "locations", column: "parent_id"
