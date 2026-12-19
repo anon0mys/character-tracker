@@ -92,7 +92,10 @@ ActiveRecord::Schema.define(version: 2026_12_19_210000) do
     t.jsonb "characteristics", default: {}, null: false
     t.datetime "created_at", precision: 6, null: false
     t.datetime "updated_at", precision: 6, null: false
-    t.index ["name"], name: "index_backgrounds_on_name", unique: true
+    t.bigint "game_id"
+    t.index "lower((name)::text), COALESCE(game_id, (0)::bigint)", name: "index_backgrounds_on_lower_name_and_game", unique: true
+    t.index ["game_id"], name: "index_backgrounds_on_game_id"
+    t.index ["name"], name: "index_backgrounds_on_name"
   end
 
   create_table "character_feats", force: :cascade do |t|
@@ -214,7 +217,10 @@ ActiveRecord::Schema.define(version: 2026_12_19_210000) do
     t.jsonb "benefits", default: [], null: false
     t.datetime "created_at", precision: 6, null: false
     t.datetime "updated_at", precision: 6, null: false
-    t.index ["name"], name: "index_feats_on_name", unique: true
+    t.bigint "game_id"
+    t.index "lower((name)::text), COALESCE(game_id, (0)::bigint)", name: "index_feats_on_lower_name_and_game", unique: true
+    t.index ["game_id"], name: "index_feats_on_game_id"
+    t.index ["name"], name: "index_feats_on_name"
   end
 
   create_table "features", force: :cascade do |t|
@@ -286,8 +292,11 @@ ActiveRecord::Schema.define(version: 2026_12_19_210000) do
     t.string "source"
     t.boolean "homebrew", default: false, null: false
     t.string "tags", default: [], null: false, array: true
+    t.bigint "game_id"
+    t.index "lower((name)::text), COALESCE(game_id, (0)::bigint)", name: "index_items_on_lower_name_and_game", unique: true
+    t.index ["game_id"], name: "index_items_on_game_id"
     t.index ["homebrew"], name: "index_items_on_homebrew"
-    t.index ["name"], name: "index_items_on_name", unique: true
+    t.index ["name"], name: "index_items_on_name"
   end
 
   create_table "journal_entries", force: :cascade do |t|
@@ -425,9 +434,12 @@ ActiveRecord::Schema.define(version: 2026_12_19_210000) do
     t.string "license_url"
     t.datetime "created_at", precision: 6, null: false
     t.datetime "updated_at", precision: 6, null: false
+    t.bigint "game_id"
+    t.index "lower((name)::text), COALESCE(game_id, (0)::bigint)", name: "index_monsters_on_lower_name_and_game", unique: true
     t.index ["challenge_rating"], name: "index_monsters_on_challenge_rating"
     t.index ["creature_type"], name: "index_monsters_on_creature_type"
-    t.index ["name"], name: "index_monsters_on_name", unique: true
+    t.index ["game_id"], name: "index_monsters_on_game_id"
+    t.index ["name"], name: "index_monsters_on_name"
   end
 
   create_table "npcs", force: :cascade do |t|
@@ -472,6 +484,8 @@ ActiveRecord::Schema.define(version: 2026_12_19_210000) do
     t.string "source"
     t.datetime "created_at", precision: 6, null: false
     t.datetime "updated_at", precision: 6, null: false
+    t.bigint "game_id"
+    t.index ["game_id"], name: "index_rules_on_game_id"
     t.index ["position"], name: "index_rules_on_position"
     t.index ["slug"], name: "index_rules_on_slug", unique: true
   end
@@ -505,7 +519,11 @@ ActiveRecord::Schema.define(version: 2026_12_19_210000) do
     t.string "components", default: [], array: true
     t.datetime "created_at", precision: 6, null: false
     t.datetime "updated_at", precision: 6, null: false
-    t.index ["name"], name: "index_spells_on_name", unique: true
+    t.bigint "game_id"
+    t.string "source"
+    t.index "lower((name)::text), COALESCE(game_id, (0)::bigint)", name: "index_spells_on_lower_name_and_game", unique: true
+    t.index ["game_id"], name: "index_spells_on_game_id"
+    t.index ["name"], name: "index_spells_on_name"
   end
 
   create_table "subclasses", force: :cascade do |t|
@@ -554,6 +572,7 @@ ActiveRecord::Schema.define(version: 2026_12_19_210000) do
 
   add_foreign_key "archetypes", "games"
   add_foreign_key "attacks", "characters"
+  add_foreign_key "backgrounds", "games"
   add_foreign_key "character_feats", "characters"
   add_foreign_key "character_feats", "feats"
   add_foreign_key "character_trackers", "characters"
@@ -565,11 +584,13 @@ ActiveRecord::Schema.define(version: 2026_12_19_210000) do
   add_foreign_key "faction_locations", "locations"
   add_foreign_key "faction_npcs", "factions"
   add_foreign_key "faction_npcs", "npcs"
+  add_foreign_key "feats", "games"
   add_foreign_key "features", "characters"
   add_foreign_key "game_invites", "games"
   add_foreign_key "game_invites", "users", column: "created_by_id"
   add_foreign_key "holdings", "games"
   add_foreign_key "holdings", "items"
+  add_foreign_key "items", "games"
   add_foreign_key "journal_entries", "games"
   add_foreign_key "journal_entry_photos", "journal_entries", on_delete: :cascade
   add_foreign_key "journal_entry_updates", "journal_entries", on_delete: :cascade
@@ -581,9 +602,12 @@ ActiveRecord::Schema.define(version: 2026_12_19_210000) do
   add_foreign_key "locations", "games"
   add_foreign_key "locations", "locations", column: "parent_id"
   add_foreign_key "lore_entries", "games"
+  add_foreign_key "monsters", "games"
   add_foreign_key "npcs", "games"
   add_foreign_key "npcs", "locations"
   add_foreign_key "races", "games"
+  add_foreign_key "rules", "games"
+  add_foreign_key "spells", "games"
   add_foreign_key "subclasses", "archetypes"
   add_foreign_key "subclasses", "games"
   add_foreign_key "users", "characters", column: "current_character_id", on_delete: :nullify

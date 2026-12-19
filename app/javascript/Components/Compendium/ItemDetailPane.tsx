@@ -59,11 +59,17 @@ const HeldIn = ({ itemId }: { itemId: number }) => {
 const ItemDetailPane = ({
   item,
   onClose,
+  onSaved,
 }: {
   item: IItemType;
   onClose: () => void;
+  /** After an edit: the saved item. */
+  onSaved?: (item: IItemType) => void;
 }) => {
   const [editing, setEditing] = useState(false);
+  // Only the campaign that made a homebrew item can change it.
+  const { game } = useGame();
+  const editable = !!item.game_id && item.game_id === game?.id;
 
   return (
     <div className="flex min-h-0 flex-col gap-4 overflow-y-auto">
@@ -79,7 +85,7 @@ const ItemDetailPane = ({
             {item.source}
           </span>
         )}
-        {item.homebrew && (
+        {editable && (
           <button
             type="button"
             onClick={() => setEditing(true)}
@@ -127,7 +133,12 @@ const ItemDetailPane = ({
       {item.id && <HeldIn itemId={item.id} />}
       <MentionedInJournal type="Item" id={item.id} />
       {editing && (
-        <ItemForm item={item} open={editing} close={() => setEditing(false)} />
+        <ItemForm
+          item={item}
+          open={editing}
+          close={() => setEditing(false)}
+          onSaved={onSaved}
+        />
       )}
     </div>
   );

@@ -231,6 +231,8 @@ interface IItemType {
   source?: string | null;
   homebrew?: boolean;
   tags?: string[];
+  /** Set on a campaign's homebrew; null for the shipped compendium. */
+  game_id?: number | null;
 }
 
 type HoldingStatus =
@@ -329,6 +331,8 @@ interface IMonsterType {
     reactions?: IMonsterAction[];
     [k: string]: unknown;
   };
+  /** Set on a campaign's homebrew; null for the shipped compendium. */
+  game_id?: number | null;
 }
 
 interface IRaceTrait {
@@ -460,6 +464,8 @@ interface IBackgroundType {
     flaws?: string[];
     [k: string]: string | string[] | undefined;
   };
+  /** Set on a campaign's homebrew; null for the shipped compendium. */
+  game_id?: number | null;
 }
 
 interface IFeatType {
@@ -470,6 +476,8 @@ interface IFeatType {
   prerequisite?: string;
   description?: string;
   benefits: string[];
+  /** Set on a campaign's homebrew; null for the shipped compendium. */
+  game_id?: number | null;
 }
 
 /** A section of the rules (SRD 5.1), body in markdown. */
@@ -481,6 +489,8 @@ interface IRuleType {
   position: number;
   body: string;
   source?: string | null;
+  /** Set on a campaign's house rules; null for the SRD rules. */
+  game_id?: number | null;
 }
 
 /** A piece of setting lore (a plane, an archdevil, a kind of dragon...), as markdown. */
@@ -513,6 +523,9 @@ interface ISpellType {
   level: string;
   range: string;
   school: string;
+  source?: string | null;
+  /** Set on a campaign's homebrew; null for the shipped compendium. */
+  game_id?: number | null;
 }
 
 interface ISpellListType {

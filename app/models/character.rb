@@ -63,7 +63,8 @@ class Character < ApplicationRecord
   # rows, the campaign's homebrew included.
   def sync_origin_ids
     self.archetype_id = Archetype.visible_to(game_id).id_for(self[:archetype]) if self[:archetype].present?
-    assign_attributes(race_id: Race.visible_to(game_id).id_for(race), background_id: Background.id_for(background))
+    assign_attributes(race_id: Race.visible_to(game_id).id_for(race),
+      background_id: Background.visible_to(game_id).id_for(background))
   end
 
   def add_proficiency(ability)

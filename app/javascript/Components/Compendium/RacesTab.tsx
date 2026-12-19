@@ -42,11 +42,11 @@ const RacesTab = ({
   const errors = useError();
   const timeoutRef = useRef<ReturnType<typeof setTimeout>>();
 
-  const fetchRaces = (page = 1) => {
+  const fetchRaces = (page = 1, name = search) => {
     setLoading(true);
     let path = `/races?page=${page}`;
     if (gameId) path += `&game_id=${gameId}`;
-    if (search) path += `&name=${encodeURIComponent(search)}`;
+    if (name) path += `&name=${encodeURIComponent(name)}`;
     client
       .get({ path, token: auth.getToken() })
       .then((res) => {
@@ -65,7 +65,7 @@ const RacesTab = ({
   const onSearch = (e: React.ChangeEvent<HTMLInputElement>) => {
     setSearch(e.target.value);
     clearTimeout(timeoutRef.current);
-    timeoutRef.current = setTimeout(() => fetchRaces(1), 300);
+    timeoutRef.current = setTimeout(() => fetchRaces(1, e.target.value), 300);
   };
 
   const page = pagination.page || 1;

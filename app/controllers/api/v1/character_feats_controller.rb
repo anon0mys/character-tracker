@@ -5,7 +5,8 @@ module Api
       before_action :set_character
 
       def create
-        character_feat = @character.character_feats.build(feat_id: params[:feat_id])
+        feat = Feat.visible_to(@character.game_id).find(params[:feat_id])
+        character_feat = @character.character_feats.build(feat:)
         if character_feat.save
           render json: CharacterFeatSerializer.render(character_feat, root: :data)
         else
