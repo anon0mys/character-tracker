@@ -1,6 +1,6 @@
 import React from "react";
 import { NavLink, Link } from "react-router-dom";
-import { Edit } from "lucide-react";
+import { Edit, Printer } from "lucide-react";
 import { ICharacterType, Client } from "../../Api";
 import { useAuth } from "../../Auth";
 import { useError } from "../../Errors";
@@ -106,6 +106,18 @@ const IdentityHeader = ({ character, onRested }: IdentityHeaderProps) => {
             Notes
           </NavLink>
         </div>
+
+        {id && (
+          <Link
+            to={`/characters/${id}/print`}
+            aria-label="Print sheet"
+            title="Print sheet"
+            className="flex min-h-[44px] min-w-[44px] items-center justify-center gap-2 rounded-[10px] border border-border-strong bg-card px-[13px] text-sm font-medium no-underline"
+          >
+            <Printer className="h-4 w-4" />
+            <span className="hidden sm:inline">Print</span>
+          </Link>
+        )}
 
         {id && !readOnly && (
           <Link
