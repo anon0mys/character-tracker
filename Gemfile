@@ -13,6 +13,8 @@ gem "pg", "~> 1.1"
 gem "puma", ">= 7.0.3"
 gem "net-smtp"
 gem "mail", ">= 2.8.0"
+# Transactional email (password resets) through the Resend API
+gem "resend"
 # Use SCSS for stylesheets
 gem "sass-rails", ">= 6"
 # Build JSON APIs with ease. Read more: https://github.com/rails/jbuilder

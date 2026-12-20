@@ -7,6 +7,7 @@ import CharacterPrint from "./CharacterPrint";
 import Compendium from "./Compendium";
 import Dashboard from "./Dashboard";
 import Features from "./Features";
+import ForgotPassword from "./ForgotPassword";
 import Home from "./Home";
 import Join from "./Join";
 import JournalEntry from "./JournalEntry";
@@ -14,6 +15,7 @@ import Login from "./Login";
 import MobileAttacks from "./MobileAttacks";
 import MobileGear from "./MobileGear";
 import MobileSpells from "./MobileSpells";
+import ResetPassword from "./ResetPassword";
 import Settings from "./Settings";
 import SignUp from "./SignUp";
 
@@ -27,6 +29,7 @@ export {
   Compendium,
   Dashboard,
   Features,
+  ForgotPassword,
   Home,
   Join,
   JournalEntry,
@@ -34,6 +37,7 @@ export {
   MobileAttacks,
   MobileGear,
   MobileSpells,
+  ResetPassword,
   Settings,
   SignUp,
 };
