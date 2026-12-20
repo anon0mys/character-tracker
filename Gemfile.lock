@@ -126,10 +126,6 @@ GEM
     formtastic_i18n (0.7.0)
     globalid (1.0.0)
       activesupport (>= 5.0)
-    graphiql-rails (1.8.0)
-      railties
-      sprockets-rails
-    graphql (2.0.15)
     has_scope (0.8.0)
       actionpack (>= 5.2)
       activesupport (>= 5.2)
@@ -369,8 +365,6 @@ DEPENDENCIES
   faker
   faraday
   foreman
-  graphiql-rails
-  graphql
   jbuilder (~> 2.7)
   jsbundling-rails
   jwt

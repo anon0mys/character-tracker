@@ -126,7 +126,6 @@ RSpec/DescribeClass:
   Exclude:
     - 'spec/requests/**/*'
     - 'spec/system/**/*'
-    - 'spec/schema/**/*'  # GraphQL schema specs use string descriptions
 
 RSpec/MultipleMemoizedHelpers:
   Max: 6  # Some complex specs need more helpers
