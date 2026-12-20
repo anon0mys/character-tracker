@@ -25,6 +25,19 @@ RSpec.describe JournalEntryMerge do
     expect(kept.journal_mentions.pluck(:mentionable_id)).to eq([kai.id])
   end
 
+  it "keeps everyone who was at any of the sessions" do
+    vex = create(:character, game:, name: "Vex")
+    first = entry(1, "Decisions", journal_body(["We take the road"]))
+    second = entry(2, "In Chaos", journal_body(["An eyeball"]))
+    first.attendee_ids = [kai.id]
+    second.attendee_ids = [kai.id, vex.id]
+
+    kept = described_class.call(game, [first.id, second.id])
+
+    expect(kept.reload.attendees).to contain_exactly(kai, vex)
+    expect(JournalAttendance.count).to eq(2)
+  end
+
   it "carries every entry's photos onto the kept one, in entry order" do
     first = entry(1, "Decisions", journal_body(["We take the road"]))
     second = entry(2, "In Chaos", journal_body(["An eyeball"]))

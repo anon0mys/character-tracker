@@ -112,15 +112,49 @@ const plainText = (node: IRichNode | null | undefined): string =>
 const ENTRY_CARD =
   "flex rounded-[14px] border bg-card p-[14px] text-left text-foreground hover:border-border-strong lg:px-[18px] lg:py-4";
 
+/** Small overlapping initials for who was at an entry's session. */
+const Attendees = ({
+  ids,
+  party,
+}: {
+  ids: number[];
+  party: Map<number, ICharacterType>;
+}) => {
+  const names = ids.flatMap((id) => party.get(id)?.name ?? []);
+  if (names.length === 0) return null;
+  return (
+    <span
+      className="flex items-center"
+      title={`At this session: ${names.join(", ")}`}
+    >
+      <span className="sr-only">At this session: {names.join(", ")}</span>
+      {names.map((name, i) => (
+        <span
+          key={`${name}-${i}`}
+          aria-hidden
+          className={cn(
+            "flex h-7 w-7 items-center justify-center rounded-full border-2 border-card bg-arcane font-mono text-[10px] text-primary-foreground",
+            i > 0 && "-ml-[5px]",
+          )}
+        >
+          {initials(name)}
+        </span>
+      ))}
+    </span>
+  );
+};
+
 const EntryCard = ({
   entry,
   gameId,
   writers,
+  party,
   selection,
 }: {
   entry: IJournalEntry;
   gameId: number;
   writers: string[];
+  party: Map<number, ICharacterType>;
   /** While choosing entries to merge or delete, the card toggles instead. */
   selection?: { selected: boolean; toggle: () => void };
 }) => {
@@ -168,6 +202,7 @@ const EntryCard = ({
             {writers.join(", ")} {writers.length === 1 ? "is" : "are"} writing
           </span>
         )}
+        <Attendees ids={entry.attendee_ids ?? []} party={party} />
         <span className="ml-auto font-mono text-[12px] text-muted-foreground lg:ml-0">
           {entry.mention_count ?? 0}{" "}
           {entry.mention_count === 1 ? "link" : "links"}
@@ -288,8 +323,21 @@ const Campaign = () => {
   const requested = searchParams.get("section") as Section | null;
   const section: Section =
     requested && SECTIONS.includes(requested) ? requested : "journal";
+  /** Catching up: only entries this character wasn't at (?missed=id). */
+  const missed = Number(searchParams.get("missed")) || null;
   const setSection = (s: Section) =>
-    setSearchParams(s === "journal" ? {} : { section: s }, { replace: true });
+    setSearchParams(
+      s !== "journal"
+        ? { section: s }
+        : missed
+          ? { missed: String(missed) }
+          : {},
+      { replace: true },
+    );
+  const setMissed = (characterId: number | null) =>
+    setSearchParams(characterId ? { missed: String(characterId) } : {}, {
+      replace: true,
+    });
   const onBoard =
     section === "quests" ||
     section === "inventory" ||
@@ -462,7 +510,14 @@ const Campaign = () => {
       </button>
     );
 
-  const visible =
+  const partyById = new Map(party.map((c) => [Number(c.id), c]));
+  const catchingUp = missed ? partyById.get(missed) : undefined;
+  const recorded = (e: IJournalEntry) => (e.attendee_ids ?? []).length > 0;
+  const wasAway = (e: IJournalEntry) =>
+    recorded(e) && !e.attendee_ids.includes(missed!);
+  const unrecorded = entries.filter((e) => !recorded(e)).length;
+  const missedCount = catchingUp ? entries.filter(wasAway).length : 0;
+  const visible = (
     searching && results
       ? results
       : entries.filter(
@@ -471,7 +526,8 @@ const Campaign = () => {
             `${e.title ?? ""} ${plainText(e.preview)}`
               .toLowerCase()
               .includes(needle),
-        );
+        )
+  ).filter((e) => !catchingUp || wasAway(e));
   const status = game.status && STATUS_LABEL[game.status];
 
   return (
@@ -724,7 +780,51 @@ const Campaign = () => {
               </span>
             </button>
           ))}
-          {!needle && !picked && (
+          {party.length > 0 && entries.length > 0 && !picked && (
+            <div className="flex flex-wrap items-center gap-x-3 gap-y-2">
+              <label
+                htmlFor="journal-missed"
+                className="font-mono text-[10px] uppercase tracking-[0.1em] text-muted-foreground"
+              >
+                Catch up
+              </label>
+              <select
+                id="journal-missed"
+                value={catchingUp ? String(missed) : ""}
+                onChange={(e) => setMissed(Number(e.target.value) || null)}
+                className="min-h-10 rounded-[9px] border border-border bg-card px-[11px] py-2 text-[14px]"
+              >
+                <option value="">All entries</option>
+                {party.map((c) => (
+                  <option key={c.id} value={String(c.id)}>
+                    Sessions {c.name} missed
+                  </option>
+                ))}
+              </select>
+              {catchingUp && (
+                <span className="text-[13px] text-foreground-2">
+                  {missedCount === 0 ? (
+                    `${catchingUp.name} hasn't missed a recorded session.`
+                  ) : (
+                    <>
+                      {catchingUp.name} missed{" "}
+                      <span className="font-mono">{missedCount}</span>{" "}
+                      {missedCount === 1 ? "session" : "sessions"}.
+                    </>
+                  )}
+                  {unrecorded > 0 && (
+                    <>
+                      {" "}
+                      <span className="font-mono">{unrecorded}</span>{" "}
+                      {unrecorded === 1 ? "entry doesn't" : "entries don't"} say
+                      who was there.
+                    </>
+                  )}
+                </span>
+              )}
+            </div>
+          )}
+          {!needle && !picked && !catchingUp && (
             <ThingsToRemember gameId={game.id!} token={token} />
           )}
           {picked && (
@@ -738,6 +838,7 @@ const Campaign = () => {
               entry={entry}
               gameId={game.id!}
               writers={writing[entry.id] ?? []}
+              party={partyById}
               selection={
                 picked
                   ? {

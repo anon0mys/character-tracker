@@ -656,6 +656,8 @@ interface IJournalEntry {
   title: string | null;
   created_at: string;
   updated_at: string;
+  /** Characters who were at the session; empty when it wasn't recorded. */
+  attendee_ids: number[];
   preview?: IRichNode | null;
   mention_count?: number;
   /** Search hits only: the matching text, with ⟦ ⟧ around matched words. */
@@ -667,7 +669,7 @@ interface IJournalEntry {
   photos?: IJournalEntryPhoto[];
   previous?: Pick<
     IJournalEntry,
-    "id" | "number" | "title" | "played_on"
+    "id" | "number" | "title" | "played_on" | "attendee_ids"
   > | null;
   next?: Pick<IJournalEntry, "id" | "number" | "title" | "played_on"> | null;
 }

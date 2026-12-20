@@ -39,6 +39,7 @@ class Character < ApplicationRecord
   has_many :loadouts, dependent: :destroy
   has_many :level_ups, dependent: :destroy
   has_many :journal_mentions, as: :mentionable, dependent: :destroy
+  has_many :journal_attendances, dependent: :delete_all
 
   validate :current_spell_list_belongs_to_character, if: -> { current_spell_list_id.present? }
 
