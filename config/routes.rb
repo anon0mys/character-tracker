@@ -71,6 +71,7 @@ Rails.application.routes.draw do
         resources :npcs, only: %i[index show create update]
         resources :name_ideas, only: [:create]
         resources :locations, only: %i[index show create update destroy]
+        resources :quests, only: %i[index show create update destroy]
         resources :members, only: %i[index update destroy], controller: "game_members"
         resources :invites, only: %i[index create destroy], controller: "game_invites"
         resources :journal_page_imports, only: %i[index create show update destroy] do

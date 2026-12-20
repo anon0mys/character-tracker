@@ -296,6 +296,23 @@ interface ILocationType {
   holding_count: number;
 }
 
+type QuestStatus = "open" | "done" | "failed";
+
+interface IQuestType {
+  id: number;
+  game_id: number;
+  name: string;
+  status: QuestStatus;
+  description: string | null;
+  reward: string | null;
+  giver_id: number | null;
+  giver_name: string | null;
+  location_id: number | null;
+  location_name: string | null;
+  created_at: string;
+  updated_at: string;
+}
+
 interface IMonsterAction {
   name: string;
   desc?: string;
@@ -542,6 +559,7 @@ type MentionableType =
   | "Monster"
   | "Spell"
   | "Location"
+  | "Quest"
   | "LoreEntry";
 
 interface IMentionRef {
@@ -811,6 +829,8 @@ export type {
   HolderType,
   INpcType,
   ILocationType,
+  IQuestType,
+  QuestStatus,
   ICharacterTrackerType,
   IGameType,
   GameStatus,
