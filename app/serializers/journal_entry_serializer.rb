@@ -5,6 +5,8 @@ class JournalEntrySerializer < Blueprinter::Base
   identifier :id
 
   fields :game_id, :number, :played_on, :title, :created_at, :updated_at
+  # Its story arc, and when it happens in the story (all optional).
+  fields :story_arc_id, :in_game_date, :story_day
 
   # The characters who were at the session; empty when it wasn't recorded.
   field(:attendee_ids) { |entry| entry.journal_attendances.map(&:character_id).sort }

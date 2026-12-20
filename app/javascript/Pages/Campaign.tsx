@@ -7,11 +7,14 @@ import {
 } from "react-router-dom";
 import {
   ArrowUpCircle,
+  BookOpen,
   Camera,
   Check,
   ChevronLeft,
+  ChevronRight,
   Plus,
   ScanSearch,
+  Settings2,
 } from "lucide-react";
 import {
   Client,
@@ -21,6 +24,7 @@ import {
   IJournalEntry,
   IJournalPageImport,
   IRichNode,
+  IStoryArc,
 } from "../Api";
 import { useAuth } from "../Auth";
 import { useGame } from "../Contexts";
@@ -28,6 +32,7 @@ import { useError } from "../Errors";
 import { GameForm, LevelUpDialog, MembersDialog } from "../Components/Games";
 import { initials } from "../Components/Shell";
 import {
+  ArcsDialog,
   DeleteEntriesDialog,
   FindMentionsDialog,
   MergeEntriesDialog,
@@ -46,6 +51,15 @@ import {
 import { QuestsSection } from "../Components/Quests";
 import { FactionsSection } from "../Components/Factions";
 import { PERSON, THING, missingSet } from "../Components/Journal/mentions";
+import {
+  JOURNAL_VIEWS,
+  JOURNAL_VIEW_LABEL,
+  JournalView,
+  groupByArc,
+  inGameWhen,
+  storyOrder,
+  useStoryArcs,
+} from "../Components/Journal/arcs";
 import { cn } from "../lib/utils";
 import { useUpLink } from "../Components/Shell/breadcrumbs";
 
@@ -150,12 +164,15 @@ const EntryCard = ({
   gameId,
   writers,
   party,
+  arc,
   selection,
 }: {
   entry: IJournalEntry;
   gameId: number;
   writers: string[];
   party: Map<number, ICharacterType>;
+  /** Its story arc, shown unless the list is already grouped by arc. */
+  arc?: IStoryArc;
   /** While choosing entries to merge or delete, the card toggles instead. */
   selection?: { selected: boolean; toggle: () => void };
 }) => {
@@ -181,6 +198,21 @@ const EntryCard = ({
             {entry.played_on}
           </span>
         </div>
+        {(arc || inGameWhen(entry)) && (
+          <div className="flex flex-wrap items-center gap-x-[10px] gap-y-1">
+            {arc && (
+              <span className="flex items-center gap-[5px] rounded-full bg-arcane-soft px-2 py-[3px] text-[11.5px] font-medium text-arcane-ink">
+                <BookOpen className="h-3 w-3" />
+                {arc.name}
+              </span>
+            )}
+            {inGameWhen(entry) && (
+              <span className="font-mono text-[11.5px] text-foreground-2">
+                {inGameWhen(entry)}
+              </span>
+            )}
+          </div>
+        )}
         {entry.snippet ? (
           <p className="line-clamp-3 text-[13.5px] leading-[1.6] text-foreground-2">
             <SearchSnippet text={entry.snippet} />
@@ -257,6 +289,80 @@ const EntryCard = ({
   );
 };
 
+/** "Days 3–41", from the arc's entries that have a story day. */
+const daySpan = (entries: IJournalEntry[]) => {
+  const days = entries.flatMap((e) =>
+    e.story_day != null ? [e.story_day] : [],
+  );
+  if (days.length === 0) return null;
+  const [first, last] = [Math.min(...days), Math.max(...days)];
+  return first === last ? `Day ${first}` : `Days ${first}–${last}`;
+};
+
+/** The heading over one arc's entries; opens the arc on its own. */
+const ArcHeader = ({
+  arc,
+  entries,
+  index,
+  focused,
+  onOpen,
+}: {
+  arc: IStoryArc | null;
+  entries: IJournalEntry[];
+  /** Its number in story order. */
+  index: number;
+  /** Reading this arc alone. */
+  focused: boolean;
+  onOpen?: () => void;
+}) => {
+  const span = daySpan(entries);
+  const heading = (
+    <>
+      <span className="flex items-baseline gap-[10px]">
+        {arc && (
+          <span className="font-mono text-[11px] uppercase tracking-[0.1em] text-muted-foreground">
+            Arc {index + 1}
+          </span>
+        )}
+        <span
+          className={cn(
+            "font-display font-semibold",
+            focused ? "text-[24px] lg:text-[28px]" : "text-[20px]",
+          )}
+        >
+          {arc ? arc.name : "Not in an arc"}
+        </span>
+      </span>
+      {arc?.description && (
+        <span className="text-[13.5px] leading-[1.55] text-foreground-2">
+          {arc.description}
+        </span>
+      )}
+      <span className="font-mono text-[11.5px] text-muted-foreground">
+        {entries.length} {entries.length === 1 ? "entry" : "entries"}
+        {span && ` · ${span}`}
+      </span>
+    </>
+  );
+  return onOpen && !focused ? (
+    <button
+      type="button"
+      onClick={onOpen}
+      className="group flex items-center gap-3 border-b border-border pb-[10px] pt-2 text-left"
+    >
+      <span className="flex min-w-0 flex-grow flex-col gap-1">{heading}</span>
+      <span className="flex flex-shrink-0 items-center gap-1 text-[13px] font-medium text-primary group-hover:underline">
+        Read arc
+        <ChevronRight className="h-4 w-4" />
+      </span>
+    </button>
+  ) : (
+    <div className="flex flex-col gap-1 border-b border-border pb-[10px] pt-2">
+      {heading}
+    </div>
+  );
+};
+
 const PartyPanel = ({
   party,
   userId,
@@ -330,19 +436,40 @@ const Campaign = () => {
     requested && SECTIONS.includes(requested) ? requested : "journal";
   /** Catching up: only entries this character wasn't at (?missed=id). */
   const missed = Number(searchParams.get("missed")) || null;
+  const requestedView = searchParams.get("view") as JournalView | null;
+  /** How the journal is read (?view=arcs|story); by session otherwise. */
+  const view: JournalView =
+    requestedView && JOURNAL_VIEWS.includes(requestedView)
+      ? requestedView
+      : "sessions";
+  /** Reading one arc on its own (?view=arcs&arc=id). */
+  const arcParam = Number(searchParams.get("arc")) || null;
+  /** The journal's own settings, kept when switching section and back. */
+  const journalParams = (changes: {
+    missed?: number | null;
+    view?: JournalView;
+    arc?: number | null;
+  }) => {
+    const next = { missed, view, arc: arcParam, ...changes };
+    const params: Record<string, string> = {};
+    if (next.missed) params.missed = String(next.missed);
+    if (next.view !== "sessions") params.view = next.view;
+    if (next.view === "arcs" && next.arc) params.arc = String(next.arc);
+    return params;
+  };
   const setSection = (s: Section) =>
-    setSearchParams(
-      s !== "journal"
-        ? { section: s }
-        : missed
-          ? { missed: String(missed) }
-          : {},
-      { replace: true },
-    );
-  const setMissed = (characterId: number | null) =>
-    setSearchParams(characterId ? { missed: String(characterId) } : {}, {
+    setSearchParams(s !== "journal" ? { section: s } : journalParams({}), {
       replace: true,
     });
+  const setMissed = (characterId: number | null) =>
+    setSearchParams(journalParams({ missed: characterId }), {
+      replace: true,
+    });
+  const setView = (v: JournalView) =>
+    setSearchParams(journalParams({ view: v, arc: null }), { replace: true });
+  /** Opening an arc is a step in, so Back returns to every arc. */
+  const openArc = (arcId: number | null) =>
+    setSearchParams(journalParams({ view: "arcs", arc: arcId }));
   const onBoard =
     section === "quests" ||
     section === "inventory" ||
@@ -366,6 +493,12 @@ const Campaign = () => {
   /** Ids of entries picked to merge or delete; null when not picking. */
   const [picked, setPicked] = useState<Set<number> | null>(null);
   const [action, setAction] = useState<"merge" | "delete" | null>(null);
+  const {
+    arcs,
+    setArcs,
+    reload: loadArcs,
+  } = useStoryArcs(id ? Number(id) : undefined, token);
+  const [managingArcs, setManagingArcs] = useState(false);
 
   useEffect(() => {
     if (!id) return;
@@ -473,6 +606,7 @@ const Campaign = () => {
   const finishAction = () => {
     setPicked(null);
     loadEntries();
+    loadArcs();
   };
 
   const goUp = useUpLink("/dashboard");
@@ -515,6 +649,35 @@ const Campaign = () => {
       </button>
     );
 
+  /** Sessions, arcs or story order; search results keep their own order. */
+  const viewToggle = (className: string) =>
+    entries.length > 0 && (
+      <div
+        role="group"
+        aria-label="Read the journal by"
+        className={cn(
+          "flex rounded-[10px] border border-border bg-rail p-[3px]",
+          className,
+        )}
+      >
+        {JOURNAL_VIEWS.map((v) => (
+          <button
+            key={v}
+            type="button"
+            aria-pressed={view === v}
+            onClick={() => setView(v)}
+            className={cn(
+              "min-h-[36px] flex-grow whitespace-nowrap rounded-[8px] px-3 text-[13px]",
+              view === v ? "bg-card font-semibold" : "text-foreground-2",
+            )}
+          >
+            {JOURNAL_VIEW_LABEL[v]}
+          </button>
+        ))}
+      </div>
+    );
+
+  const arcsById = new Map(arcs.map((arc) => [arc.id, arc]));
   const partyById = new Map(party.map((c) => [Number(c.id), c]));
   const catchingUp = missed ? partyById.get(missed) : undefined;
   const recorded = (e: IJournalEntry) => (e.attendee_ids ?? []).length > 0;
@@ -534,6 +697,40 @@ const Campaign = () => {
         )
   ).filter((e) => !catchingUp || wasAway(e));
   const status = game.status && STATUS_LABEL[game.status];
+  // Search hits keep their best-match order; otherwise the chosen view orders.
+  const byArc = view === "arcs" && !needle;
+  const ordered = needle || view === "sessions" ? visible : storyOrder(visible);
+  /** The arc read on its own; null for entries in no arc, undefined for all. */
+  const focusedArc: IStoryArc | undefined = arcParam
+    ? arcsById.get(arcParam)
+    : undefined;
+  const arcGroups = byArc
+    ? groupByArc(visible, arcs).filter(
+        (g) => focusedArc === undefined || g.arc === focusedArc,
+      )
+    : [];
+  const card = (entry: IJournalEntry, showArc: boolean) => (
+    <EntryCard
+      key={entry.id}
+      entry={entry}
+      gameId={game.id!}
+      writers={writing[entry.id] ?? []}
+      party={partyById}
+      arc={
+        showArc && entry.story_arc_id != null
+          ? arcsById.get(entry.story_arc_id)
+          : undefined
+      }
+      selection={
+        picked
+          ? {
+              selected: picked.has(entry.id),
+              toggle: () => togglePicked(entry.id),
+            }
+          : undefined
+      }
+    />
+  );
 
   return (
     <div className="flex flex-col gap-[18px] p-[14px] lg:gap-[22px] lg:px-10 lg:py-[30px]">
@@ -692,6 +889,7 @@ const Campaign = () => {
               {findButton("w-11 flex-shrink-0 justify-center")}
               {selectButton("flex-shrink-0")}
             </div>
+            {viewToggle("w-full")}
             {needle && (
               <span className="font-mono text-[12px] text-muted-foreground">
                 {visible.length} of {entries.length}
@@ -764,6 +962,7 @@ const Campaign = () => {
               New entry
             </button>
           </div>
+          {viewToggle("hidden self-start lg:flex")}
           {pageImports.map((pageImport) => (
             <button
               key={pageImport.id}
@@ -829,7 +1028,26 @@ const Campaign = () => {
               )}
             </div>
           )}
-          {!needle && !picked && !catchingUp && (
+          {view !== "sessions" && !needle && !picked && arcs.length > 0 && (
+            <div className="flex items-center gap-3">
+              <p className="flex-grow text-[13px] text-foreground-2">
+                {view === "story"
+                  ? "In the order things happened in the story, by story day. Entries without a day stay after the session before them."
+                  : focusedArc
+                    ? "This arc's entries in story order."
+                    : "Each arc's entries in story order."}
+              </p>
+              <button
+                type="button"
+                onClick={() => setManagingArcs(true)}
+                className="flex min-h-10 flex-shrink-0 items-center gap-[7px] rounded-[10px] border border-border-strong bg-secondary px-3 text-[13px] font-medium"
+              >
+                <Settings2 className="h-4 w-4" />
+                Arcs
+              </button>
+            </div>
+          )}
+          {view === "sessions" && !needle && !picked && !catchingUp && (
             <>
               <RecapCard gameId={game.id!} subject={{ kind: "story" }} />
               <ThingsToRemember gameId={game.id!} token={token} />
@@ -840,23 +1058,61 @@ const Campaign = () => {
               Pick entries to merge into one, or to delete.
             </p>
           )}
-          {visible.map((entry) => (
-            <EntryCard
-              key={entry.id}
-              entry={entry}
-              gameId={game.id!}
-              writers={writing[entry.id] ?? []}
-              party={partyById}
-              selection={
-                picked
-                  ? {
-                      selected: picked.has(entry.id),
-                      toggle: () => togglePicked(entry.id),
+          {byArc ? (
+            <>
+              {focusedArc !== undefined && (
+                <button
+                  type="button"
+                  onClick={() => openArc(null)}
+                  className="flex items-center gap-[6px] self-start text-[13px] font-medium"
+                >
+                  <ChevronLeft className="h-[15px] w-[15px]" />
+                  All arcs
+                </button>
+              )}
+              {arcGroups.map((group) => (
+                <div
+                  key={group.arc?.id ?? "none"}
+                  className="flex flex-col gap-[10px]"
+                >
+                  <ArcHeader
+                    arc={group.arc}
+                    entries={group.entries}
+                    index={group.arc ? arcs.indexOf(group.arc) : -1}
+                    focused={focusedArc !== undefined}
+                    onOpen={
+                      group.arc ? () => openArc(group.arc!.id) : undefined
                     }
-                  : undefined
-              }
-            />
-          ))}
+                  />
+                  {group.entries.map((entry) => card(entry, false))}
+                  {group.entries.length === 0 && (
+                    <p className="text-[13.5px] text-muted-foreground">
+                      No entries yet. Open an entry and pick this arc to add it.
+                    </p>
+                  )}
+                </div>
+              ))}
+              {arcs.length === 0 && (
+                <div className="flex flex-col items-start gap-3 rounded-[14px] border border-dashed border-border-strong p-6 text-[14px] text-foreground-2">
+                  <p>
+                    Arcs are the chapters of your campaign, like “The Avernus
+                    descent” or “Heist in Waterdeep.” Make a few, then put each
+                    entry in one to read the journal a chapter at a time.
+                  </p>
+                  <button
+                    type="button"
+                    onClick={() => setManagingArcs(true)}
+                    className="flex min-h-11 items-center gap-2 rounded-[10px] bg-primary px-4 text-[14px] font-semibold text-primary-foreground"
+                  >
+                    <Plus className="h-4 w-4" />
+                    Add arcs
+                  </button>
+                </div>
+              )}
+            </>
+          ) : (
+            ordered.map((entry) => card(entry, true))
+          )}
           {picked && (
             <div className="sticky bottom-0 z-30 flex items-center gap-2 rounded-[14px] border border-border-strong bg-card px-4 py-3 shadow-lg lg:bottom-4">
               <span className="flex-grow text-[14px]">
@@ -905,6 +1161,14 @@ const Campaign = () => {
         </div>
       </div>
 
+      <ArcsDialog
+        gameId={game.id!}
+        arcs={arcs}
+        setArcs={setArcs}
+        open={managingArcs}
+        setOpen={setManagingArcs}
+        onChanged={loadEntries}
+      />
       {finding && (
         <FindMentionsDialog
           open

@@ -73,6 +73,9 @@ Rails.application.routes.draw do
         resources :locations, only: %i[index show create update destroy]
         resources :quests, only: %i[index show create update destroy]
         resources :factions, only: %i[index show create update destroy]
+        resources :story_arcs, only: %i[index create update destroy] do
+          patch :reorder, on: :collection
+        end
         resources :members, only: %i[index update destroy], controller: "game_members"
         resources :level_ups, only: %i[index create destroy], controller: "game_level_ups"
         resources :invites, only: %i[index create destroy], controller: "game_invites"

@@ -677,6 +677,12 @@ interface IJournalEntry {
   updated_at: string;
   /** Characters who were at the session; empty when it wasn't recorded. */
   attendee_ids: number[];
+  /** The story arc (chapter of the campaign) it belongs to, if any. */
+  story_arc_id: number | null;
+  /** When it happens in the story, as the table writes it ("3 Mirtul 1492 DR"). */
+  in_game_date: string | null;
+  /** The day in the story, counted from the campaign's start; orders story view. */
+  story_day: number | null;
   preview?: IRichNode | null;
   mention_count?: number;
   /** List only: its AI recap, once one has been written. */
@@ -693,6 +699,17 @@ interface IJournalEntry {
     "id" | "number" | "title" | "played_on" | "attendee_ids"
   > | null;
   next?: Pick<IJournalEntry, "id" | "number" | "title" | "played_on"> | null;
+}
+
+/** A named chapter of a campaign; its entries can be read one arc at a time. */
+interface IStoryArc {
+  id: number;
+  game_id: number;
+  name: string;
+  description: string | null;
+  /** Its place in story order, from 0. */
+  position: number;
+  entry_count: number;
 }
 
 /** A photo on a journal entry; the image is at
@@ -990,6 +1007,7 @@ export type {
   IRichNode,
   IJournalEntry,
   IJournalEntryPhoto,
+  IStoryArc,
   IJournalBacklink,
   UntaggedMentionKind,
   IUntaggedMention,

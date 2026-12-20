@@ -108,6 +108,32 @@ describe "/api/v1/games/:game_id/journal_entries" do
       expect(entry.reload.slice(:title, :played_on)).to eq("title" => "Renamed", "played_on" => Date.new(2026, 11, 1))
     end
 
+    it "puts the entry in a story arc on an in-game date, and clears them" do
+      arc = create(:story_arc, game:, name: "The Avernus descent")
+      entry = create(:journal_entry, game:)
+
+      patch api_v1_game_journal_entry_path(game, entry), headers: @auth_headers,
+        params: { journal_entry: { story_arc_id: arc.id, in_game_date: " 3 Mirtul 1492 DR ", story_day: 41 } }
+
+      expect(response.parsed_body["data"]).to include("story_arc_id" => arc.id, "in_game_date" => "3 Mirtul 1492 DR",
+        "story_day" => 41)
+
+      patch api_v1_game_journal_entry_path(game, entry), headers: @auth_headers,
+        params: { journal_entry: { story_arc_id: nil, in_game_date: "", story_day: nil } }
+
+      expect(entry.reload.slice(:story_arc_id, :in_game_date, :story_day).values).to eq([nil, nil, nil])
+    end
+
+    it "refuses another campaign's arc" do
+      entry = create(:journal_entry, game:)
+
+      patch api_v1_game_journal_entry_path(game, entry), headers: @auth_headers,
+        params: { journal_entry: { story_arc_id: create(:story_arc).id } }
+
+      expect(response).to have_http_status(:unprocessable_entity)
+      expect(entry.reload.story_arc_id).to be_nil
+    end
+
     it "records who was at the session, and clears it with an empty list" do
       kai = create(:character, game:, name: "Kai")
       vex = create(:character, game:, name: "Vex")
