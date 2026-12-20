@@ -18,6 +18,8 @@ import {
   LoadoutBar,
   PinnedHp,
   VitalsCard,
+  LevelUpCard,
+  useIsReadOnly,
   SheetAccessProvider,
   ReadOnlyFieldset,
   ReadOnlyBanner,
@@ -92,6 +94,7 @@ const CharacterDisplay = () => {
     "combat" | "abilities" | "skills" | "bio"
   >("combat");
   const { patch } = useCharacterPatch(character, setCharacter);
+  const readOnly = useIsReadOnly(character);
   const auth = useAuth();
   const client = Client();
   const errors = useError();
@@ -162,6 +165,9 @@ const CharacterDisplay = () => {
       <div className="flex flex-col gap-[14px]">
         <IdentityHeader character={character} onRested={setCharacter} />
         <ReadOnlyBanner name={character.name} />
+        {!readOnly && (
+          <LevelUpCard character={character} onChange={setCharacter} />
+        )}
 
         <ReadOnlyFieldset>
           <LoadoutBar character={character} onChange={setCharacter} />

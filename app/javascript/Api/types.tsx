@@ -125,6 +125,8 @@ interface ICharacterType {
   initiative_bonus?: number;
   /** Speed before the active loadout's bonus. */
   base_speed?: number;
+  /** Level-ups the player hasn't seen or still has a choice to make on. */
+  pending_level_ups?: ILevelUp[];
   /** "intelligence", or null for a class that doesn't cast. */
   spellcasting_ability?: string | null;
   temp_hitpoints: number;
@@ -731,6 +733,54 @@ interface IJournalImportant {
 /** A member's part in a campaign; admins and DMs run it. */
 type GameRole = "player" | "admin" | "dm";
 
+/** A level a DM granted, as its character's sheet shows it. */
+interface ILevelUp {
+  id: number;
+  from_level: number;
+  to_level: number;
+  hp_gained: number;
+  hp_roll: number | null;
+  /** This level brings an ability score increase (or a feat) for the player to pick. */
+  ability_choice: boolean;
+  choice: {
+    abilities?: Record<string, number>;
+    feat?: string;
+    feat_id?: number;
+  };
+  subclass: string | null;
+  seen_at: string | null;
+  chosen_at: string | null;
+  created_at: string;
+  leveled_by: string | null;
+  features: { name: string; description?: string; category: string }[];
+  slots_before: number[];
+  slots_after: number[];
+}
+
+/** A character in the DM's level-up dialog: what the next level needs. */
+interface ILevelUpCandidate {
+  id: number;
+  name: string;
+  player: string | null;
+  archetype: string;
+  level: number;
+  subclass: string | null;
+  subclass_label: string | null;
+  subclass_options: string[];
+  needs_subclass: boolean;
+  ability_choice_next: boolean;
+  hit_die: string;
+  con_modifier: number;
+  average_gain: number;
+  max_level: boolean;
+  last_level_up: {
+    id: number;
+    from_level: number;
+    to_level: number;
+    created_at: string;
+  } | null;
+}
+
 interface IGameMember {
   id: number;
   user_id: number;
@@ -880,6 +930,8 @@ export type {
   IJournalImportant,
   GameRole,
   IGameMember,
+  ILevelUp,
+  ILevelUpCandidate,
   IGameInvite,
   IInvitePreview,
   IJournalDraftEntry,

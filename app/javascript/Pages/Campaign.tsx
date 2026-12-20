@@ -5,10 +5,18 @@ import {
   useParams,
   useSearchParams,
 } from "react-router-dom";
-import { Camera, Check, ChevronLeft, Plus, ScanSearch } from "lucide-react";
+import {
+  ArrowUpCircle,
+  Camera,
+  Check,
+  ChevronLeft,
+  Plus,
+  ScanSearch,
+} from "lucide-react";
 import {
   Client,
   ICharacterType,
+  IGameMember,
   IGameType,
   IJournalEntry,
   IJournalPageImport,
@@ -17,7 +25,7 @@ import {
 import { useAuth } from "../Auth";
 import { useGame } from "../Contexts";
 import { useError } from "../Errors";
-import { GameForm, MembersDialog } from "../Components/Games";
+import { GameForm, LevelUpDialog, MembersDialog } from "../Components/Games";
 import { initials } from "../Components/Shell";
 import {
   DeleteEntriesDialog,
@@ -207,9 +215,12 @@ const EntryCard = ({
 const PartyPanel = ({
   party,
   userId,
+  onLevelUp,
 }: {
   party: ICharacterType[];
   userId?: number;
+  /** Admins and DMs only: open the level-up dialog. */
+  onLevelUp?: () => void;
 }) => (
   <aside className="flex w-full flex-col gap-3 self-start rounded-[14px] border border-border bg-card p-5 lg:w-80 lg:flex-shrink-0">
     <div className="flex items-baseline gap-[10px]">
@@ -218,6 +229,16 @@ const PartyPanel = ({
         {party.length} {party.length === 1 ? "hero" : "heroes"}
       </span>
     </div>
+    {onLevelUp && party.length > 0 && (
+      <button
+        type="button"
+        onClick={onLevelUp}
+        className="flex min-h-[40px] items-center justify-center gap-2 rounded-[10px] border border-border-strong bg-secondary text-[13px] font-medium"
+      >
+        <ArrowUpCircle className="h-4 w-4" />
+        Level up
+      </button>
+    )}
     {party.map((c) => (
       <Link
         key={c.id}
@@ -271,6 +292,9 @@ const Campaign = () => {
     section === "locations";
   const [editing, setEditing] = useState(false);
   const [showMembers, setShowMembers] = useState(false);
+  const [levelingUp, setLevelingUp] = useState(false);
+  /** The signed-in user is this campaign's admin or DM. */
+  const [manager, setManager] = useState(false);
   /** Photo imports of journal pages still being read or reviewed. */
   const [pageImports, setPageImports] = useState<IJournalPageImport[]>([]);
   const [importing, setImporting] = useState<{ id: number | null } | null>(
@@ -295,12 +319,26 @@ const Campaign = () => {
       .catch((e) => errors.setError(e));
     loadEntries();
     loadPageImports();
+    loadParty();
+    client
+      .get({ path: `/games/${id}/members`, token })
+      .then((r) =>
+        setManager(
+          (r.data ?? []).some(
+            (m: IGameMember) =>
+              m.you && (m.role === "admin" || m.role === "dm"),
+          ),
+        ),
+      )
+      .catch(() => setManager(false));
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [id]);
+
+  const loadParty = () =>
     client
       .get({ path: `/characters?game_id=${id}`, token })
       .then((r) => setParty(r.data ?? []))
       .catch(() => setParty([]));
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [id]);
 
   const needle = query.trim().toLowerCase();
   const searching = needle.length >= MIN_SEARCH;
@@ -743,7 +781,11 @@ const Campaign = () => {
           )}
         </section>
         <div className={cn(section === "party" ? "block" : "hidden lg:block")}>
-          <PartyPanel party={party} userId={auth.user?.id} />
+          <PartyPanel
+            party={party}
+            userId={auth.user?.id}
+            onLevelUp={manager ? () => setLevelingUp(true) : undefined}
+          />
         </div>
       </div>
 
@@ -780,6 +822,14 @@ const Campaign = () => {
         setOpen={(open) => !open && setAction(null)}
         onMerged={finishAction}
       />
+      {manager && (
+        <LevelUpDialog
+          gameId={game.id!}
+          open={levelingUp}
+          setOpen={setLevelingUp}
+          onLeveled={loadParty}
+        />
+      )}
       <MembersDialog
         open={showMembers}
         setOpen={setShowMembers}
