@@ -588,7 +588,13 @@ interface IMentionResult extends IMentionRef {
 }
 
 /** What AI assist can pull out of a highlighted journal passage. */
-type AssistKind = "items" | "npcs" | "locations" | "lore";
+type AssistKind =
+  | "items"
+  | "npcs"
+  | "locations"
+  | "lore"
+  | "quests"
+  | "factions";
 
 interface IAssistPlace {
   id: number;
@@ -621,8 +627,21 @@ interface IAssistDraft {
   category?: string;
   summary?: string;
   aliases?: string;
+  // quests: status is where the passage leaves it (for a quest the campaign
+  // has, compare with existing.status to see whether it was finished)
+  status?: QuestStatus;
+  reward?: string | null;
+  giver?: IAssistPlace | null;
+  leads_to?: IAssistPlace | null;
+  // factions
+  members?: IAssistPlace[];
+  places?: IAssistPlace[];
+  /** Members or places the passage names that the campaign doesn't have yet. */
+  unknown?: string[];
   /** The Compendium item, NPC, place or lore entry of the same name, if there is one. */
-  existing: (IAssistPlace & Partial<IItemType>) | null;
+  existing:
+    | (IAssistPlace & Partial<IItemType> & { status?: QuestStatus })
+    | null;
 }
 
 interface IAssistResult {

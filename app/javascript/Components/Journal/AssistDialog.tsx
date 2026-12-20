@@ -1,17 +1,21 @@
 import React, { useEffect, useState } from "react";
 import {
+  Flag,
   Loader2,
   MapPin,
   Package,
   ScrollText,
+  Shield,
   Sparkles,
   UserRound,
+  X,
 } from "lucide-react";
 import {
   AssistKind,
   Client,
   IAssistDraft,
   IAssistLink,
+  IAssistPlace,
   IAssistResult,
   archetypes,
   item_types,
@@ -19,6 +23,7 @@ import {
   qualities,
 } from "../../Api";
 import useOrigins from "../../Hooks/useOrigins";
+import { QUEST_STATUSES, STATUS_LABEL } from "../Quests/quests";
 import { cn } from "../../lib/utils";
 import {
   Button,
@@ -42,6 +47,8 @@ import {
 interface Passage {
   text: string;
   context: string;
+  /** True when it's the whole entry, not a highlight. */
+  whole?: boolean;
 }
 
 const NONE = "none";
@@ -54,6 +61,8 @@ const KINDS: {
   hint: string;
   noun: [string, string];
   Icon: typeof Package;
+  /** Menu label and hint when it reads the whole entry (nothing highlighted). */
+  whole?: { label: string; hint: string };
 }[] = [
   {
     kind: "items",
@@ -79,16 +88,54 @@ const KINDS: {
   {
     kind: "lore",
     label: "Add as lore",
-    hint: "History, factions, gods and legends, as homebrew lore",
+    hint: "History, gods and legends, as homebrew lore",
     noun: ["lore entry", "lore entries"],
     Icon: ScrollText,
+    whole: {
+      label: "Turn this entry into lore",
+      hint: "History, gods and legends, as homebrew lore",
+    },
+  },
+  {
+    kind: "quests",
+    label: "Add as quests",
+    hint: "New jobs, and quests it says you finished",
+    noun: ["quest", "quests"],
+    Icon: Flag,
+    whole: {
+      label: "Check this entry for quests",
+      hint: "New jobs, and quests it says you finished",
+    },
+  },
+  {
+    kind: "factions",
+    label: "Add as factions",
+    hint: "Guilds, cults and houses, with their members",
+    noun: ["faction", "factions"],
+    Icon: Shield,
+    whole: {
+      label: "Find factions in this entry",
+      hint: "Guilds, cults and houses, with their members",
+    },
   },
 ];
 
 const kindInfo = (kind: AssistKind) => KINDS.find((k) => k.kind === kind)!;
 
-/** A draft the person is checking: whether to keep it, and their edits. */
-type Row = IAssistDraft & { keep: boolean; useExisting: boolean };
+/**
+ * A draft the person is checking: whether to keep it, and their edits.
+ * `close` is for a quest the campaign has that the passage finished or lost:
+ * whether to move it to the draft's status.
+ */
+type Row = IAssistDraft & {
+  keep: boolean;
+  useExisting: boolean;
+  close: boolean;
+};
+
+/** An open quest the campaign has that this passage moves to done or failed. */
+const closes = (d: IAssistDraft) =>
+  d.existing?.status === "open" && !!d.status && d.status !== "open";
 
 type Step =
   | { name: "choose" }
@@ -127,6 +174,27 @@ const payloadFor = (kind: AssistKind, row: Row) => {
       category: row.category?.trim() || null,
       summary: row.summary ?? "",
       aliases: row.aliases ?? "",
+    };
+  if (kind === "quests")
+    return row.useExisting
+      ? {
+          ...base,
+          existing_id: existingId,
+          status: row.close ? row.status : null,
+        }
+      : {
+          ...base,
+          status: row.status ?? "open",
+          reward: row.reward,
+          giver_id: row.giver?.id,
+          location_id: row.leads_to?.id,
+        };
+  if (kind === "factions")
+    return {
+      ...base,
+      existing_id: existingId,
+      npc_ids: (row.members ?? []).map((m) => m.id),
+      location_ids: (row.places ?? []).map((p) => p.id),
     };
   if (kind === "npcs")
     return {
@@ -195,6 +263,69 @@ const Pick = ({
   </Select>
 );
 
+/** A few picked records as removable chips, with a picker to add more. */
+const Chips = ({
+  id,
+  label,
+  picked,
+  choices,
+  add,
+  onChange,
+}: {
+  id: string;
+  label: string;
+  picked: IAssistPlace[];
+  choices: IAssistPlace[];
+  add: string;
+  onChange: (picked: IAssistPlace[]) => void;
+}) => {
+  const left = choices.filter((c) => !picked.some((p) => p.id === c.id));
+  return (
+    <Field label={label} htmlFor={id}>
+      {picked.length > 0 && (
+        <div className="flex flex-wrap gap-[6px]">
+          {picked.map((p) => (
+            <span
+              key={p.id}
+              className="flex min-h-9 items-center gap-1 rounded-full bg-secondary pl-3 pr-1 text-[13px]"
+            >
+              {p.name}
+              <button
+                type="button"
+                aria-label={`Remove ${p.name}`}
+                className="flex h-7 w-7 items-center justify-center rounded-full text-foreground-2 hover:bg-card"
+                onClick={() => onChange(picked.filter((q) => q.id !== p.id))}
+              >
+                <X className="h-3 w-3" />
+              </button>
+            </span>
+          ))}
+        </div>
+      )}
+      {left.length > 0 && (
+        <Select
+          value=""
+          onValueChange={(v) => {
+            const choice = left.find((c) => String(c.id) === v);
+            if (choice) onChange([...picked, choice]);
+          }}
+        >
+          <SelectTrigger id={id} className="min-h-11 text-muted-foreground">
+            <SelectValue placeholder={add} />
+          </SelectTrigger>
+          <SelectContent>
+            {left.map((c) => (
+              <SelectItem key={c.id} value={String(c.id)}>
+                {c.name}
+              </SelectItem>
+            ))}
+          </SelectContent>
+        </Select>
+      )}
+    </Field>
+  );
+};
+
 const plain = (list: string[]) =>
   list.map((v) => ({ value: v, label: capitalize(v) }));
 
@@ -253,6 +384,7 @@ const AssistDialog = ({
             ...d,
             keep: true,
             useExisting: !!d.existing,
+            close: closes(d),
           })),
         );
         setStep({ name: "review" });
@@ -279,28 +411,34 @@ const AssistDialog = ({
   const kept = rows.filter((r) => r.keep && r.name.trim());
   const info = kind ? kindInfo(kind) : null;
   const nounFor = (n: number) => info?.noun[n === 1 ? 0 : 1] ?? "";
-  // NPCs and places already in the campaign are only linked, not added.
-  const linkOnly =
-    kind === "items" ? 0 : kept.filter((r) => r.useExisting).length;
-  const adding = kept.length - linkOnly;
-  const num = (n: number) => <span className="mx-1 font-mono">{n}</span>;
-  const saveLabel =
-    adding === 0 && linkOnly > 0 ? (
-      <>
-        Link{num(linkOnly)}
-        {nounFor(linkOnly)}
-      </>
-    ) : linkOnly > 0 ? (
-      <>
-        Add{num(adding)}
-        {nounFor(adding)}, link{num(linkOnly)}
-      </>
-    ) : (
-      <>
-        Add{num(adding)}
-        {nounFor(adding)}
-      </>
-    );
+  // Records already in the campaign are only linked, not added; a quest the
+  // passage finished is updated as well.
+  const existing = kind === "items" ? [] : kept.filter((r) => r.useExisting);
+  const updating = existing.filter((r) => r.close).length;
+  const linkOnly = existing.length - updating;
+  const adding = kept.length - existing.length;
+  // e.g. "Add 2 quests, update 1, link 1"; the noun goes on the first part.
+  const parts = (
+    [
+      ["Add", adding],
+      ["Update", updating],
+      ["Link", linkOnly],
+    ] as [string, number][]
+  ).filter(([, n]) => n > 0);
+  const saveLabel = parts.map(([verb, n], i) => (
+    <React.Fragment key={verb}>
+      {i > 0 ? `, ${verb.toLowerCase()}` : verb}
+      <span className="mx-1 font-mono">{n}</span>
+      {i === 0 && nounFor(n)}
+    </React.Fragment>
+  ));
+  const savedMessage = parts
+    .map(([verb, n], i) =>
+      i === 0
+        ? `${verb === "Add" ? "Added" : verb === "Update" ? "Updated" : "Linked"} ${n} ${nounFor(n)}`
+        : `${verb === "Update" ? "updated" : "linked"} ${n}`,
+    )
+    .join(", ");
 
   const save = () => {
     if (!kind || !info || kept.length === 0) return;
@@ -310,15 +448,13 @@ const AssistDialog = ({
         path: `/games/${gameId}/journal_assist/records`,
         payload: { kind, records: kept.map((r) => payloadFor(kind, r)) },
         token,
-        successMessage:
-          adding > 0
-            ? `Added ${adding} ${nounFor(adding)}`
-            : `Linked ${linkOnly} ${nounFor(linkOnly)}`,
+        successMessage: savedMessage,
       })
       .then((r) => onSaved(r.data as IAssistLink[], link))
       .catch(() => setStep({ name: "review" }));
   };
 
+  const npcs = options.people.filter((p) => p.type === "Npc");
   const placeValues = options.places.map((p) => ({
     value: String(p.id),
     label: p.name,
@@ -441,6 +577,83 @@ const AssistDialog = ({
           </Field>
         </div>
       );
+    if (kind === "quests")
+      return (
+        <div className="grid grid-cols-2 gap-2">
+          <Field label="Status" htmlFor={id("status")}>
+            <Pick
+              id={id("status")}
+              value={row.status ?? "open"}
+              values={QUEST_STATUSES.map((v) => ({
+                value: v,
+                label: STATUS_LABEL[v],
+              }))}
+              allowNone={false}
+              onChange={(v) =>
+                update(i, { status: (v ?? "open") as Row["status"] })
+              }
+            />
+          </Field>
+          <Field label="Reward" htmlFor={id("reward")}>
+            <Input
+              id={id("reward")}
+              className="min-h-11"
+              placeholder="Optional"
+              value={row.reward ?? ""}
+              onChange={(e) => update(i, { reward: e.target.value })}
+            />
+          </Field>
+          <Field label="Given by" htmlFor={id("giver")}>
+            <Pick
+              id={id("giver")}
+              value={row.giver ? String(row.giver.id) : null}
+              values={npcs.map((p) => ({ value: String(p.id), label: p.name }))}
+              none="Nobody"
+              onChange={(v) =>
+                update(i, {
+                  giver: npcs.find((p) => String(p.id) === v) ?? null,
+                })
+              }
+            />
+          </Field>
+          <Field label="Leads to" htmlFor={id("leads")}>
+            <Pick
+              id={id("leads")}
+              value={row.leads_to ? String(row.leads_to.id) : null}
+              values={placeValues}
+              none="Nowhere yet"
+              onChange={(v) => update(i, { leads_to: placeById(v) })}
+            />
+          </Field>
+        </div>
+      );
+    if (kind === "factions")
+      return (
+        <div className="grid gap-3">
+          <Chips
+            id={id("members")}
+            label="Members"
+            picked={row.members ?? []}
+            choices={npcs}
+            add="Add a member"
+            onChange={(members) => update(i, { members })}
+          />
+          <Chips
+            id={id("places")}
+            label="Places they hold"
+            picked={row.places ?? []}
+            choices={options.places}
+            add="Add a place"
+            onChange={(places) => update(i, { places })}
+          />
+          {!!row.unknown?.length && (
+            <p className="text-[12px] text-muted-foreground">
+              Not in the campaign yet: {row.unknown.join(", ")}. Add them as
+              NPCs or places to make them members.
+            </p>
+          )}
+        </div>
+      );
     if (kind === "npcs")
       return (
         <div className="grid grid-cols-2 gap-2">
@@ -510,6 +723,8 @@ const AssistDialog = ({
       return row.useExisting
         ? `${row.existing.name} is already in the lore; it just gets linked.`
         : "Writes a second lore entry with this name.";
+    if (kind === "quests" && row.useExisting && row.existing.status)
+      return `${row.existing.name} is already a quest (${STATUS_LABEL[row.existing.status].toLowerCase()}).`;
     return row.useExisting
       ? `${row.existing.name} is already in the campaign; it just gets linked.`
       : `Makes a second ${info?.noun[0]} with this name.`;
@@ -524,7 +739,11 @@ const AssistDialog = ({
         <DialogHeader className="text-left">
           <DialogTitle className="flex items-center gap-2 font-display">
             <Sparkles className="h-4 w-4 text-arcane-ink" />
-            {info ? info.label : "AI assist"}
+            {info
+              ? passage.whole && info.whole
+                ? info.whole.label
+                : info.label
+              : "AI assist"}
           </DialogTitle>
           <DialogDescription className="line-clamp-3 border-l-2 border-border-strong pl-3 text-left italic">
             {passage.text}
@@ -533,20 +752,31 @@ const AssistDialog = ({
 
         {step.name === "choose" && (
           <div className="flex flex-col gap-2">
-            {KINDS.map(({ kind: k, label, hint, Icon }) => (
-              <button
-                key={k}
-                type="button"
-                onClick={() => read(k)}
-                className="flex min-h-14 items-center gap-3 rounded-[10px] border border-border bg-secondary px-4 py-3 text-left hover:border-border-strong"
-              >
-                <Icon className="h-5 w-5 shrink-0 text-foreground-2" />
-                <span className="flex flex-col">
-                  <span className="text-[15px] font-semibold">{label}</span>
-                  <span className="text-[13px] text-foreground-2">{hint}</span>
-                </span>
-              </button>
-            ))}
+            {KINDS.filter((k) => !passage.whole || k.whole).map(
+              ({ kind: k, label, hint, Icon, whole }) => (
+                <button
+                  key={k}
+                  type="button"
+                  onClick={() => read(k)}
+                  className="flex min-h-14 items-center gap-3 rounded-[10px] border border-border bg-secondary px-4 py-3 text-left hover:border-border-strong"
+                >
+                  <Icon className="h-5 w-5 shrink-0 text-foreground-2" />
+                  <span className="flex flex-col">
+                    <span className="text-[15px] font-semibold">
+                      {passage.whole && whole ? whole.label : label}
+                    </span>
+                    <span className="text-[13px] text-foreground-2">
+                      {passage.whole && whole ? whole.hint : hint}
+                    </span>
+                  </span>
+                </button>
+              ),
+            )}
+            {passage.whole && (
+              <p className="text-[13px] text-muted-foreground">
+                Highlight some text for items, NPCs or places.
+              </p>
+            )}
           </div>
         )}
 
@@ -554,7 +784,8 @@ const AssistDialog = ({
           <div className="flex flex-col items-center gap-3 py-10 text-foreground-2">
             <Loader2 className="h-6 w-6 animate-spin" />
             <span className="text-[14px]">
-              Reading the passage for {info?.noun[1]}…
+              Reading the {passage.whole ? "entry" : "passage"} for{" "}
+              {info?.noun[1]}…
             </span>
           </div>
         )}
@@ -579,7 +810,8 @@ const AssistDialog = ({
             )}
             {rows.length === 0 ? (
               <p className="py-6 text-center text-[14px] text-muted-foreground">
-                Claude didn't find any {info?.noun[1]} in that passage.
+                Claude didn't find any {info?.noun[1]} in that{" "}
+                {passage.whole ? "entry" : "passage"}.
               </p>
             ) : (
               <div className="flex min-h-0 flex-col gap-3 overflow-y-auto">
@@ -632,6 +864,34 @@ const AssistDialog = ({
                             </span>
                           </label>
                         )}
+                        {kind === "quests" &&
+                          row.useExisting &&
+                          closes(row) &&
+                          row.status && (
+                            <label
+                              className={cn(
+                                "flex items-center gap-2 rounded-[8px] px-3 py-2 text-[13px]",
+                                row.status === "done"
+                                  ? "bg-vitality-soft text-vitality-ink"
+                                  : "bg-harm-soft text-harm",
+                              )}
+                            >
+                              <Checkbox
+                                checked={row.close}
+                                onCheckedChange={(c) =>
+                                  update(i, { close: c === true })
+                                }
+                              />
+                              <span>
+                                Mark it {STATUS_LABEL[row.status].toLowerCase()}
+                                <span className="block text-[12px] opacity-80">
+                                  {row.status === "done"
+                                    ? "This entry says the party finished it."
+                                    : "This entry says it slipped away."}
+                                </span>
+                              </span>
+                            </label>
+                          )}
                         {(kind === "items" || !row.useExisting) &&
                           fieldsFor(row, i)}
                         {!row.useExisting && (

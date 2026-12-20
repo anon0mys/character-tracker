@@ -39,8 +39,8 @@ const highlightOf = (editor: Editor): Highlight | null => {
 };
 
 /**
- * The whole entry as one passage, for drafting lore from an entry with
- * nothing highlighted. Its "highlight" spans the document, so the saved
+ * The whole entry as one passage, for drafting lore, quests or factions
+ * from an entry with nothing highlighted. Its "highlight" spans the document, so the saved
  * entries' names get linked wherever they first appear.
  */
 const wholeEntryOf = (editor: Editor): Highlight | null => {
@@ -48,7 +48,7 @@ const wholeEntryOf = (editor: Editor): Highlight | null => {
   const size = doc.content.size;
   const text = doc.textBetween(0, size, "\n", leafText).trim();
   if (!text) return null;
-  return { text, context: "", from: 0, to: size, size };
+  return { text, context: "", from: 0, to: size, size, whole: true };
 };
 
 const WORD = /[\p{L}\p{N}]/u;

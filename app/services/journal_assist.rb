@@ -1,5 +1,6 @@
 # Reads a passage the person highlighted in a journal entry (or, for lore,
-# the whole entry) and drafts the items, NPCs, places or lore it describes, for the person to check before anything
+# quests and factions, the whole entry) and drafts the items, NPCs, places,
+# lore, quests or factions it describes, for the person to check before anything
 # is saved (see Api::V1::JournalAssistController). Names the campaign already
 # knows come back matched to their records, so the preview can say "already in
 # the campaign" and the editor can link the words instead of making a copy.
@@ -8,6 +9,10 @@
 #   # => [{ "name" => "Brother Aldous", "race" => "Dwarf", "archetype" => "cleric",
 #   #       "found_at" => { "id" => 4, "name" => "Gilded Stag" }, "existing" => nil, ... }]
 #
+# Quests also notice progress on the ones already open: a draft matched to an
+# open quest carries the status the passage implies, so the preview can offer
+# to mark it done or failed.
+#
 # Needs ANTHROPIC_API_KEY.
 class JournalAssist
   MODEL = "claude-opus-5-5".freeze
@@ -15,10 +20,11 @@ class JournalAssist
   # Server-side fallback: if the model declines a passage for policy reasons,
   # the API retries on its default fallback model instead of failing.
   BETAS = ["server-side-fallback-2026-07-01"].freeze
-  KINDS = %w[items npcs locations lore].freeze
+  KINDS = %w[items npcs locations lore quests factions].freeze
+  # These can be drafted from a whole journal entry, not just a highlight.
+  WHOLE_ENTRY_KINDS = %w[lore quests factions].freeze
   TEXT_LIMIT = 6_000
-  # Lore can be drafted from a whole journal entry, not just a highlight.
-  LORE_TEXT_LIMIT = 24_000
+  WHOLE_TEXT_LIMIT = 24_000
   CONTEXT_LIMIT = 4_000
 
   class Error < StandardError; end
@@ -48,69 +54,11 @@ class JournalAssist
     known names, spell it exactly as listed.
   PROMPT
 
-  def self.nullable_enum(values, description = nil)
-    { anyOf: [{ type: "string", enum: values }, { type: "null" }], description: }.compact
-  end
-
-  NAME_FIELDS = {
-    name: { type: "string" },
-    written_as: { type: "string", description: "Exact words in the passage that name it" },
-    description: { type: "string" },
-  }.freeze
-
-  RECORD_PROPERTIES = {
-    "items" => {
-      item_type: nullable_enum(Item::ITEM_TYPES),
-      quality: nullable_enum(Item::QUALITIES, "Rarity, only if the passage says or it is obviously magical"),
-      quantity: { type: "integer", description: "How many, 1 if not said" },
-      held_by: { type: %w[string null],
-                 description: "Known person or place that has it now, spelled as listed; null if unclear" },
-    },
-    "npcs" => {
-      race: { type: %w[string null], description: "e.g. Human, Dwarf, Tiefling" },
-      archetype: nullable_enum(Archetypes.names.map(&:to_s), "Class, if any"),
-      found_at: { type: %w[string null], description: "Known place where they are, spelled as listed" },
-    },
-    "lore" => {
-      category: { type: "string", description: "One of the campaign's lore categories if one fits (spelled as " \
-                                               "listed), else a short new one like Factions, History or Gods" },
-      summary: { type: "string", description: "One sentence saying what this is" },
-      aliases: { type: "string", description: "Other names the passage uses for it, comma-separated, or empty" },
-    },
-    "locations" => {
-      location_type: {
-        type: "string", enum: Location::LOCATION_TYPES,
-        description: "zone: a region or wilderness; city: a settlement; " \
-                     "building: a structure or room; site: a landmark, dungeon or camp"
-      },
-      inside: { type: %w[string null], description: "Known place this one is inside, spelled as listed" },
-    },
-  }.freeze
-
-  INSTRUCTIONS = {
-    "items" => "Pull out the items: loot, gear, rewards and notable objects.",
-    "npcs" => "Pull out the non-player characters: named people and creatures the party met or heard of.",
-    "locations" => "Pull out the places: regions, settlements, buildings and sites.",
-    "lore" => <<~LORE.squish,
-      Pull out the setting lore: history and legends, factions, gods and religions, cultures, the backstory
-      of places, and how magic or the world works here. Draft one entry per distinct subject the passage
-      teaches about; skip everyday events of the session (who fought what) unless they reveal lore.
-      For lore, description is the entry's full text in plain markdown: a few short paragraphs (or a "- "
-      list) of everything the passage establishes, written as a reference entry, not a session recap.
-      Use only what the passage says; do not add lore from published settings.
-    LORE
-  }.freeze
-
   def self.call(...)
     new(...).call
   end
 
-  def self.schema(kind)
-    properties = NAME_FIELDS.merge(RECORD_PROPERTIES.fetch(kind))
-    record = { type: "object", additionalProperties: false, required: properties.keys.map(&:to_s), properties: }
-    { type: "object", additionalProperties: false, required: ["records"],
-      properties: { records: { type: "array", items: record } } }
-  end
+  def self.schema(kind) = Kinds.schema(kind)
 
   # text: the highlighted passage. context: the paragraphs around it, so a
   # pronoun or a place named a line earlier still makes sense.
@@ -127,7 +75,7 @@ class JournalAssist
   def call
     raise Error, "Highlight some text first." if @text.empty?
 
-    limit = @kind == "lore" ? LORE_TEXT_LIMIT : TEXT_LIMIT
+    limit = WHOLE_ENTRY_KINDS.include?(@kind) ? WHOLE_TEXT_LIMIT : TEXT_LIMIT
     raise Error, "That's a lot of text. Highlight a few paragraphs at most." if @text.size > limit
 
     message = client.beta.messages.create(
@@ -168,10 +116,11 @@ class JournalAssist
   end
 
   def prompt
-    lines = [INSTRUCTIONS.fetch(@kind)]
+    lines = [Kinds::INSTRUCTIONS.fetch(@kind)]
     names = known_names
     lines << "Known names in this campaign: #{names.join(', ')}." if names.any?
     lines << "The campaign's lore categories: #{options[:lore_categories].join(', ')}." if @kind == "lore"
+    lines << "The campaign's quests:\n#{quest_list}" if @kind == "quests" && quests.any?
     lines << "\nThe journal around the passage, for context only:\n<context>\n#{@context.first(CONTEXT_LIMIT)}\n</context>" if @context.present?
     lines << "\nThe highlighted passage:\n<passage>\n#{@text}\n</passage>"
     lines.join("\n")
@@ -180,7 +129,17 @@ class JournalAssist
   def known_names
     names = people.map(&:name) + places.map(&:name)
     names += game.lore_entries.map(&:name) if @kind == "lore"
+    names += factions.map(&:name) if @kind == "factions"
     names.compact_blank.uniq.sort
+  end
+
+  # Open quests first, each with a little of its notes so the model can tell
+  # when a passage finishes one without naming it.
+  def quest_list
+    quests.map do |quest|
+      notes = quest.description.to_s.squish.truncate(200)
+      "- #{quest.name} (#{quest.status})#{": #{notes}" if notes.present?}"
+    end.join("\n")
   end
 
   def records_from(message)
@@ -219,6 +178,39 @@ class JournalAssist
     record.merge("existing" => find_named(lore, record["name"])&.then { |e| { "id" => e.id, "name" => e.name } })
   end
 
+  # A quest the campaign has comes back as existing with its current status;
+  # the draft's status says where the passage leaves it.
+  def enrich_quests(record)
+    quest = find_named(quests, record["name"])
+    giver = find_named(game_npcs, record["giver"]) if record["giver"].present?
+    record.except("leads_to").merge(
+      "status" => record["status"].presence_in(Quest::STATUSES) || "open",
+      "giver" => giver && { "id" => giver.id, "name" => giver.name },
+      "leads_to" => place(record["leads_to"]),
+      "existing" => quest && { "id" => quest.id, "name" => quest.name, "status" => quest.status },
+    )
+  end
+
+  # Members and places are matched to the campaign's NPCs and places; names it
+  # doesn't know yet are passed back so the preview can say so.
+  def enrich_factions(record)
+    faction = find_named(factions, record["name"])
+    members, unknown_members = match_all(game_npcs, record["members"])
+    holds, unknown_places = match_all(places, record["places"])
+    unknown_members -= game.characters.map(&:name)
+    record.merge(
+      "members" => members, "places" => holds, "unknown" => (unknown_members + unknown_places).uniq,
+      "existing" => faction && { "id" => faction.id, "name" => faction.name }
+    )
+  end
+
+  # [matched records as {id, name}, names that matched nothing]
+  def match_all(records, names)
+    found, missing = Array(names).map(&:to_s).map(&:strip).compact_blank.uniq
+                                 .map { |name| [name, find_named(records, name)] }.partition(&:last)
+    [found.map { |_, r| { "id" => r.id, "name" => r.name } }.uniq, missing.map(&:first)]
+  end
+
   def enrich_locations(record)
     location = find_named(places, record["name"])
     record.merge("inside" => place(record["inside"]),
@@ -250,6 +242,18 @@ class JournalAssist
 
   def places
     @places ||= game.locations.order(:name).to_a
+  end
+
+  def game_npcs
+    people.grep(Npc)
+  end
+
+  def quests
+    @quests ||= game.quests.listed.to_a
+  end
+
+  def factions
+    @factions ||= game.factions.order(:name).to_a
   end
 
   def lore
