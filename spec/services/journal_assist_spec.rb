@@ -73,8 +73,52 @@ RSpec.describe JournalAssist do
     end
 
     it "still caps how much text it reads" do
-      expect { assist("lore", [], text: "x" * (described_class::LORE_TEXT_LIMIT + 1)) }
+      expect { assist("lore", [], text: "x" * (described_class::WHOLE_TEXT_LIMIT + 1)) }
         .to raise_error(described_class::Error, /a lot of text/)
+    end
+  end
+
+  describe "quests" do
+    it "lists the campaign's quests and notices when the passage finishes one" do
+      duke = create(:npc, game:, name: "Duke Halvard", location: nil)
+      keep = create(:location, game:, name: "Grey Keep")
+      amulet = create(:quest, game:, name: "Recover the Amulet", description: "Thieves took the Duke's amulet.")
+      create(:quest, game:, name: "Old Business", status: "done")
+
+      records, params = assist("quests", [
+                                 { name: "Recover the Amulet", written_as: "the amulet", description: "Returned.",
+                                   status: "done", reward: nil, giver: nil, leads_to: nil },
+                                 { name: "Clear the Keep", written_as: "clear the keep", description: "Rats.",
+                                   status: "bogus", reward: "50 gp", giver: "duke halvard", leads_to: "Grey Keep" },
+                               ], text: "We gave the amulet back. The Duke wants us to clear the keep. " * 300)
+
+      prompt = params[:messages].first[:content]
+      expect(prompt).to include("progress on the campaign's quests",
+        "- Recover the Amulet (open): Thieves took the Duke's amulet.", "- Old Business (done)")
+      expect(records.first).to include("status" => "done",
+        "existing" => { "id" => amulet.id, "name" => "Recover the Amulet", "status" => "open" })
+      expect(records.second).to include("status" => "open", "reward" => "50 gp", "existing" => nil,
+        "giver" => { "id" => duke.id, "name" => "Duke Halvard" }, "leads_to" => { "id" => keep.id, "name" => "Grey Keep" })
+    end
+  end
+
+  describe "factions" do
+    it "matches the campaign's factions, members and places, and lists names it doesn't know" do
+      zhents = create(:faction, game:, name: "The Zhentarim")
+      mira = create(:npc, game:, name: "Mira", location: nil)
+      create(:character, game:, name: "Thorin")
+      dock = create(:location, game:, name: "Dock Ward")
+
+      records, params = assist("factions", [
+                                 { name: "the zhentarim", written_as: "Zhents", description: "", members: [], places: [] },
+                                 { name: "The Ashen Hand", written_as: "Ashen Hand", description: "A cult.",
+                                   members: %w[mira Thorin Velka Mira], places: ["Dock Ward", "The Undercroft"] },
+                               ])
+
+      expect(params[:messages].first[:content]).to include("organised groups", "The Zhentarim")
+      expect(records.first["existing"]).to eq("id" => zhents.id, "name" => "The Zhentarim")
+      expect(records.second).to include("existing" => nil, "members" => [{ "id" => mira.id, "name" => "Mira" }],
+        "places" => [{ "id" => dock.id, "name" => "Dock Ward" }], "unknown" => ["Velka", "The Undercroft"])
     end
   end
 

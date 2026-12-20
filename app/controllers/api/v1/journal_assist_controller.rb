@@ -1,7 +1,8 @@
 module Api
   module V1
     # AI assist in the journal editor. The person highlights a passage (or, for
-    # lore, takes the whole entry) and asks for its items, NPCs, places or lore: `create` (POST journal_assist) has Claude
+    # lore, quests and factions, takes the whole entry) and asks for its items,
+    # NPCs, places, lore, quests or factions: `create` (POST journal_assist) has Claude
     # draft them, the person checks the drafts, then `records` saves the ones
     # they kept and returns what the editor should link the words to.
     class JournalAssistController < ApiController
@@ -39,6 +40,8 @@ module Api
                  when "npcs" then save_npc(record)
                  when "locations" then save_location(record)
                  when "lore" then save_lore(record)
+                 when "quests" then save_quest(record)
+                 when "factions" then save_faction(record)
                  end
         { type: target.class.name, id: target.id, label: target.name, written_as: record[:written_as].to_s }
       end
@@ -89,6 +92,30 @@ module Api
 
         @game.lore_entries.create!(name: attrs[:name], body: attrs[:description].to_s, category: attrs[:category],
           summary: attrs[:summary].to_s, aliases: attrs[:aliases].to_s)
+      end
+
+      # A quest the campaign has is linked, and its status changed when the
+      # person agreed the passage finished (or lost) it.
+      def save_quest(record)
+        attrs = record.permit(:existing_id, :name, :description, :status, :reward, :giver_id, :location_id)
+        status = attrs[:status].presence_in(Quest::STATUSES)
+        if attrs[:existing_id].present?
+          quest = @game.quests.find(attrs[:existing_id])
+          quest.update!(status:) if status
+          return quest
+        end
+
+        @game.quests.create!(name: attrs[:name], description: attrs[:description].presence, status: status || "open",
+          reward: attrs[:reward].presence, giver: attrs[:giver_id].present? ? @game.npcs.find(attrs[:giver_id]) : nil,
+          location: place(attrs[:location_id]))
+      end
+
+      def save_faction(record)
+        attrs = record.permit(:existing_id, :name, :description, npc_ids: [], location_ids: [])
+        return @game.factions.find(attrs[:existing_id]) if attrs[:existing_id].present?
+
+        @game.factions.create!(name: attrs[:name], description: attrs[:description].presence,
+          npcs: @game.npcs.find(Array(attrs[:npc_ids])), locations: @game.locations.find(Array(attrs[:location_ids])))
       end
 
       def place(id)

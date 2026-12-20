@@ -83,7 +83,8 @@ const toolButton =
 
 /**
  * Starts AI assist on the current highlight; `kind` null asks what to pull
- * out. With nothing highlighted, lore is drafted from the whole entry.
+ * out. With nothing highlighted, lore, quests and factions are drafted from
+ * the whole entry.
  */
 type StartAssist = (kind: AssistKind | null) => void;
 
@@ -164,8 +165,8 @@ const Toolbar = ({
       <DropdownMenuTrigger
         title={
           editor.state.selection.empty
-            ? "Turn this entry into lore, or highlight text to pull out items, NPCs or places"
-            : "Pull items, NPCs, places or lore out of the highlighted text"
+            ? "Pull lore, quests or factions out of this entry, or highlight text for items, NPCs or places"
+            : "Pull items, NPCs, places, lore, quests or factions out of the highlighted text"
         }
         className={cn(
           toolButton,
@@ -178,26 +179,27 @@ const Toolbar = ({
       <DropdownMenuContent align="end" className="w-64">
         <DropdownMenuLabel className="font-mono text-[11px] uppercase tracking-[0.1em] text-muted-foreground">
           {editor.state.selection.empty
-            ? "Highlight text for items, NPCs, places"
+            ? "From this entry"
             : "From the highlighted text"}
         </DropdownMenuLabel>
-        {ASSIST_KINDS.map(({ kind, label, hint, Icon }) => {
-          // Lore can come from the whole entry; the rest need a highlight.
-          const whole = kind === "lore" && editor.state.selection.empty;
+        {ASSIST_KINDS.map(({ kind, label, hint, Icon, whole }) => {
+          // Lore, quests and factions can come from the whole entry; the
+          // rest need a highlight.
+          const empty = editor.state.selection.empty;
           return (
             <DropdownMenuItem
               key={kind}
-              disabled={kind !== "lore" && editor.state.selection.empty}
+              disabled={empty && !whole}
               className="flex items-start gap-3 py-2"
               onSelect={() => onAssist(kind)}
             >
               <Icon className="mt-[2px] h-4 w-4 shrink-0" />
               <span className="flex flex-col">
                 <span className="font-medium">
-                  {whole ? "Turn this entry into lore" : label}
+                  {empty && whole ? whole.label : label}
                 </span>
                 <span className="text-[12px] text-muted-foreground">
-                  {hint}
+                  {empty && whole ? whole.hint : hint}
                 </span>
               </span>
             </DropdownMenuItem>
@@ -274,7 +276,7 @@ const AccessoryBar = ({
       type="button"
       aria-label={
         editor.state.selection.empty
-          ? "Turn this entry into lore"
+          ? "AI assist on this entry"
           : "AI assist on the highlighted text"
       }
       className="h-11 w-11 rounded-[10px] text-arcane-ink"
@@ -411,16 +413,17 @@ const JournalEditor = ({
       setAssist({ kind, highlight });
       return;
     }
-    // Nothing highlighted: lore can still be drafted from the whole entry.
-    const whole =
-      kind === null || kind === "lore" ? wholeEntryOf(editor) : null;
-    if (whole) setAssist({ kind: "lore", highlight: whole });
+    // Nothing highlighted: lore, quests and factions can still be drafted
+    // from the whole entry (null asks which).
+    const wholeKind =
+      kind === null || ASSIST_KINDS.some((k) => k.kind === kind && k.whole);
+    const whole = wholeKind ? wholeEntryOf(editor) : null;
+    if (whole) setAssist({ kind, highlight: whole });
     else
       toast({
-        description:
-          kind === null || kind === "lore"
-            ? "Write something in the entry first."
-            : "Highlight some text first.",
+        description: wholeKind
+          ? "Write something in the entry first."
+          : "Highlight some text first.",
       });
   };
 
