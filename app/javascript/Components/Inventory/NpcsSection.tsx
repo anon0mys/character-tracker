@@ -5,6 +5,8 @@ import { useError } from "../../Errors";
 import { cn } from "../../lib/utils";
 import { initials } from "../Shell";
 import MentionedInJournal from "../Journal/MentionedInJournal";
+import { hrefFor } from "../Journal/mentions";
+import { Link } from "react-router-dom";
 import {
   Button,
   Dialog,
@@ -456,6 +458,23 @@ const NpcsSection = ({ gameId }: { gameId: number }) => {
                   </div>
                 ))}
               </div>
+
+              {npc.factions.length > 0 && (
+                <div className="flex flex-wrap items-center gap-2">
+                  <span className="font-mono text-[9px] uppercase tracking-[0.1em] text-muted-foreground">
+                    Factions
+                  </span>
+                  {npc.factions.map((f) => (
+                    <Link
+                      key={f.id}
+                      to={hrefFor({ type: "Faction", id: f.id }, gameId)}
+                      className="flex min-h-9 items-center rounded-full border border-border-strong px-[13px] text-[13px] font-medium hover:bg-secondary"
+                    >
+                      {f.name}
+                    </Link>
+                  ))}
+                </div>
+              )}
 
               <div className="flex items-center gap-[10px]">
                 <h3 className="font-display text-[20px] font-semibold">

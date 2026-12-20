@@ -25,6 +25,17 @@ describe "/api/v1/games/:game_id/journal_entries" do
       expect(data.first["preview"]["content"].last["attrs"]["label"]).to eq("Kai")
     end
 
+    it "lists who was at each session" do
+      kai = create(:character, game:, name: "Kai")
+      entry = create(:journal_entry, game:)
+      entry.attendee_ids = [kai.id]
+      create(:journal_entry, game:)
+
+      get api_v1_game_journal_entries_path(game), headers: @auth_headers
+
+      expect(response.parsed_body["data"].pluck("attendee_ids")).to eq([[], [kai.id]])
+    end
+
     it "searches the entries' text with ?q=, returning a snippet for each hit" do
       kai = create(:character, game:, name: "Kai")
       hit = create(:journal_entry, game:, title: "The vault", body: journal_body([person(kai), " opens the vault door"]))
@@ -75,6 +86,16 @@ describe "/api/v1/games/:game_id/journal_entries" do
       expect(data["previous"]).to include("id" => first.id, "number" => 1)
       expect(data["next"]).to include("id" => last.id, "number" => 3)
     end
+
+    it "includes who was at the previous session, to copy" do
+      kai = create(:character, game:)
+      create(:journal_entry, game:, number: 1).attendee_ids = [kai.id]
+      entry = create(:journal_entry, game:, number: 2)
+
+      get api_v1_game_journal_entry_path(game, entry), headers: @auth_headers
+
+      expect(response.parsed_body["data"]["previous"]["attendee_ids"]).to eq([kai.id])
+    end
   end
 
   describe "PATCH update" do
@@ -85,6 +106,36 @@ describe "/api/v1/games/:game_id/journal_entries" do
         params: { journal_entry: { title: "Renamed", played_on: "2026-11-01" } }
 
       expect(entry.reload.slice(:title, :played_on)).to eq("title" => "Renamed", "played_on" => Date.new(2026, 11, 1))
+    end
+
+    it "records who was at the session, and clears it with an empty list" do
+      kai = create(:character, game:, name: "Kai")
+      vex = create(:character, game:, name: "Vex")
+      create(:character, game:, name: "Absent")
+      entry = create(:journal_entry, game:)
+
+      patch api_v1_game_journal_entry_path(game, entry), headers: @auth_headers, as: :json,
+        params: { journal_entry: { attendee_ids: [vex.id, kai.id] } }
+
+      expect(response.parsed_body["data"]["attendee_ids"]).to eq([kai.id, vex.id].sort)
+      expect(entry.reload.attendees).to contain_exactly(kai, vex)
+
+      patch api_v1_game_journal_entry_path(game, entry), headers: @auth_headers, as: :json,
+        params: { journal_entry: { attendee_ids: [] } }
+
+      expect(response.parsed_body["data"]["attendee_ids"]).to eq([])
+      expect(entry.reload.attendees).to be_empty
+    end
+
+    it "won't record a character from another campaign" do
+      stranger = create(:character, game: outsider_game)
+      entry = create(:journal_entry, game:)
+
+      patch api_v1_game_journal_entry_path(game, entry), headers: @auth_headers, as: :json,
+        params: { journal_entry: { attendee_ids: [stranger.id] } }
+
+      expect(response).to have_http_status(:not_found)
+      expect(entry.reload.attendees).to be_empty
     end
   end
 

@@ -7,7 +7,7 @@ module Api
       # ?q= searches the entries' titles and text (JournalSearch): best match
       # first, each with a snippet of where it matched.
       def index
-        entries = @game.journal_entries.includes(:journal_mentions).order(number: :desc)
+        entries = @game.journal_entries.includes(:journal_mentions, :journal_attendances, :recap).order(number: :desc)
         if params[:q].present?
           entries = JournalSearch.call(entries, params[:q])
           render json: JournalEntrySerializer.render(entries, view: :search, root: :data)
@@ -57,7 +57,10 @@ module Api
       end
 
       def entry_params
-        params.fetch(:journal_entry, {}).permit(:title, :played_on, :number)
+        attrs = params.fetch(:journal_entry, {}).permit(:title, :played_on, :number, attendee_ids: [])
+        # An empty list arrives as nil or not at all; it means "clear who was there".
+        attrs[:attendee_ids] = [] if params[:journal_entry]&.key?(:attendee_ids) && attrs[:attendee_ids].nil?
+        attrs
       end
     end
   end

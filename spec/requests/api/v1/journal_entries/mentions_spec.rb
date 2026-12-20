@@ -71,6 +71,16 @@ describe "GET /api/v1/games/:game_id/mentions" do
                                                   "detail" => "Building" }])
   end
 
+  it "finds this game's factions among things" do
+    zhents = create(:faction, game:, name: "Zhentarim")
+    create(:faction, name: "Zhentarim Elsewhere")
+
+    get api_v1_game_mentions_path(game), headers: @auth_headers, params: { kind: "things", q: "zhent" }
+
+    expect(response.parsed_body["data"]).to eq([{ "type" => "Faction", "id" => zhents.id, "label" => "Zhentarim",
+                                                  "detail" => "Faction" }])
+  end
+
   it "treats LIKE wildcards in the query literally" do
     create(:item, name: "Rope")
 

@@ -10,7 +10,7 @@
 #
 # It's strongly recommended that you check this file into your version control system.
 
-ActiveRecord::Schema.define(version: 2026_12_19_230000) do
+ActiveRecord::Schema.define(version: 2026_12_20_020000) do
 
   # These are extensions that must be enabled in order to support this database
   enable_extension "plpgsql"
@@ -188,8 +188,8 @@ ActiveRecord::Schema.define(version: 2026_12_19_230000) do
     t.bigint "location_id"
     t.datetime "created_at", precision: 6, null: false
     t.datetime "updated_at", precision: 6, null: false
-    t.index ["faction_id"], name: "index_faction_locations_on_faction_id", unique: true
-    t.index ["location_id"], name: "index_faction_locations_on_location_id", unique: true
+    t.index ["faction_id", "location_id"], name: "index_faction_locations_on_faction_id_and_location_id", unique: true
+    t.index ["location_id"], name: "index_faction_locations_on_location_id"
   end
 
   create_table "faction_npcs", force: :cascade do |t|
@@ -197,15 +197,17 @@ ActiveRecord::Schema.define(version: 2026_12_19_230000) do
     t.bigint "faction_id"
     t.datetime "created_at", precision: 6, null: false
     t.datetime "updated_at", precision: 6, null: false
-    t.index ["faction_id"], name: "index_faction_npcs_on_faction_id", unique: true
-    t.index ["npc_id"], name: "index_faction_npcs_on_npc_id", unique: true
+    t.index ["faction_id", "npc_id"], name: "index_faction_npcs_on_faction_id_and_npc_id", unique: true
+    t.index ["npc_id"], name: "index_faction_npcs_on_npc_id"
   end
 
   create_table "factions", force: :cascade do |t|
     t.string "name"
-    t.string "description"
+    t.text "description"
     t.datetime "created_at", precision: 6, null: false
     t.datetime "updated_at", precision: 6, null: false
+    t.bigint "game_id"
+    t.index ["game_id"], name: "index_factions_on_game_id"
   end
 
   create_table "feats", force: :cascade do |t|
@@ -299,6 +301,16 @@ ActiveRecord::Schema.define(version: 2026_12_19_230000) do
     t.index ["name"], name: "index_items_on_name"
   end
 
+  create_table "journal_attendances", force: :cascade do |t|
+    t.bigint "journal_entry_id", null: false
+    t.bigint "character_id", null: false
+    t.datetime "created_at", precision: 6, null: false
+    t.datetime "updated_at", precision: 6, null: false
+    t.index ["character_id"], name: "index_journal_attendances_on_character_id"
+    t.index ["journal_entry_id", "character_id"], name: "index_journal_attendances_on_journal_entry_id_and_character_id", unique: true
+    t.index ["journal_entry_id"], name: "index_journal_attendances_on_journal_entry_id"
+  end
+
   create_table "journal_entries", force: :cascade do |t|
     t.bigint "game_id", null: false
     t.integer "number", null: false
@@ -371,6 +383,28 @@ ActiveRecord::Schema.define(version: 2026_12_19_230000) do
     t.datetime "updated_at", precision: 6, null: false
     t.index ["created_by_id"], name: "index_journal_page_imports_on_created_by_id"
     t.index ["game_id"], name: "index_journal_page_imports_on_game_id"
+  end
+
+  create_table "level_ups", force: :cascade do |t|
+    t.bigint "character_id", null: false
+    t.bigint "game_id", null: false
+    t.bigint "user_id", null: false
+    t.integer "from_level", null: false
+    t.integer "to_level", null: false
+    t.integer "hp_gained", null: false
+    t.integer "hp_roll"
+    t.integer "hp_adjustment_delta", default: 0, null: false
+    t.string "previous_subclass"
+    t.string "subclass"
+    t.boolean "ability_choice", default: false, null: false
+    t.jsonb "choice", default: {}, null: false
+    t.datetime "seen_at"
+    t.datetime "chosen_at"
+    t.datetime "created_at", precision: 6, null: false
+    t.datetime "updated_at", precision: 6, null: false
+    t.index ["character_id"], name: "index_level_ups_on_character_id"
+    t.index ["game_id"], name: "index_level_ups_on_game_id"
+    t.index ["user_id"], name: "index_level_ups_on_user_id"
   end
 
   create_table "loadouts", force: :cascade do |t|
@@ -490,6 +524,24 @@ ActiveRecord::Schema.define(version: 2026_12_19_230000) do
     t.index ["name"], name: "index_races_on_name"
   end
 
+  create_table "recaps", force: :cascade do |t|
+    t.bigint "game_id", null: false
+    t.string "subject_type", null: false
+    t.bigint "subject_id", null: false
+    t.string "status", default: "writing", null: false
+    t.text "summary"
+    t.jsonb "paragraphs", default: [], null: false
+    t.jsonb "threads", default: [], null: false
+    t.string "source_digest"
+    t.integer "source_count", default: 0, null: false
+    t.text "error"
+    t.datetime "generated_at"
+    t.datetime "created_at", precision: 6, null: false
+    t.datetime "updated_at", precision: 6, null: false
+    t.index ["game_id"], name: "index_recaps_on_game_id"
+    t.index ["subject_type", "subject_id"], name: "index_recaps_on_subject_type_and_subject_id", unique: true
+  end
+
   create_table "rules", force: :cascade do |t|
     t.string "name", null: false
     t.string "slug", null: false
@@ -599,6 +651,7 @@ ActiveRecord::Schema.define(version: 2026_12_19_230000) do
   add_foreign_key "faction_locations", "locations"
   add_foreign_key "faction_npcs", "factions"
   add_foreign_key "faction_npcs", "npcs"
+  add_foreign_key "factions", "games"
   add_foreign_key "feats", "games"
   add_foreign_key "features", "characters"
   add_foreign_key "game_invites", "games"
@@ -606,6 +659,8 @@ ActiveRecord::Schema.define(version: 2026_12_19_230000) do
   add_foreign_key "holdings", "games"
   add_foreign_key "holdings", "items"
   add_foreign_key "items", "games"
+  add_foreign_key "journal_attendances", "characters", on_delete: :cascade
+  add_foreign_key "journal_attendances", "journal_entries", on_delete: :cascade
   add_foreign_key "journal_entries", "games"
   add_foreign_key "journal_entry_photos", "journal_entries", on_delete: :cascade
   add_foreign_key "journal_entry_updates", "journal_entries", on_delete: :cascade
@@ -613,6 +668,9 @@ ActiveRecord::Schema.define(version: 2026_12_19_230000) do
   add_foreign_key "journal_page_import_pages", "journal_page_imports"
   add_foreign_key "journal_page_imports", "games"
   add_foreign_key "journal_page_imports", "users", column: "created_by_id"
+  add_foreign_key "level_ups", "characters"
+  add_foreign_key "level_ups", "games"
+  add_foreign_key "level_ups", "users"
   add_foreign_key "loadouts", "characters"
   add_foreign_key "locations", "games"
   add_foreign_key "locations", "locations", column: "parent_id"
@@ -624,6 +682,7 @@ ActiveRecord::Schema.define(version: 2026_12_19_230000) do
   add_foreign_key "quests", "locations", on_delete: :nullify
   add_foreign_key "quests", "npcs", column: "giver_id", on_delete: :nullify
   add_foreign_key "races", "games"
+  add_foreign_key "recaps", "games"
   add_foreign_key "rules", "games"
   add_foreign_key "spells", "games"
   add_foreign_key "subclasses", "archetypes"

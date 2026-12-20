@@ -28,6 +28,7 @@ Rails.application.routes.draw do
         resources :loadouts, only: %i[index create update destroy] do
           post :activate, on: :member
         end
+        resources :level_ups, only: [:update]
         post :rest, to: "characters#rest"
       end
       resources :spells, only: [:index]
@@ -62,6 +63,8 @@ Rails.application.routes.draw do
         resources :journal_mentions, only: [:index]
         resources :untagged_mentions, only: %i[index create]
         get :journal_important, to: "journal_important#index"
+        get :recap, to: "recaps#show"
+        post :recap, to: "recaps#create"
         post :journal_assist, to: "journal_assist#create"
         post "journal_assist/records", to: "journal_assist#records", as: :journal_assist_records
         resources :holdings, only: %i[index show create update destroy]
@@ -69,7 +72,9 @@ Rails.application.routes.draw do
         resources :name_ideas, only: [:create]
         resources :locations, only: %i[index show create update destroy]
         resources :quests, only: %i[index show create update destroy]
+        resources :factions, only: %i[index show create update destroy]
         resources :members, only: %i[index update destroy], controller: "game_members"
+        resources :level_ups, only: %i[index create destroy], controller: "game_level_ups"
         resources :invites, only: %i[index create destroy], controller: "game_invites"
         resources :journal_page_imports, only: %i[index create show update destroy] do
           post :retry, action: :retry_transcription, on: :member

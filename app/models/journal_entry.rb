@@ -5,7 +5,11 @@ class JournalEntry < ApplicationRecord
   belongs_to :game
   has_many :journal_entry_updates, dependent: :delete_all
   has_many :journal_mentions, dependent: :delete_all
+  has_one :recap, as: :subject, dependent: :delete
   has_many :photos, -> { order(:position) }, class_name: "JournalEntryPhoto", dependent: :delete_all
+  # Who was at the session. None means it wasn't recorded, not that nobody came.
+  has_many :journal_attendances, dependent: :delete_all
+  has_many :attendees, through: :journal_attendances, source: :character
 
   before_validation :assign_number, on: :create
   before_validation :default_played_on, on: :create
@@ -60,6 +64,15 @@ class JournalEntry < ApplicationRecord
       photo.update!(journal_entry: self, position: offset + index)
     end
     photos.reset
+  end
+
+  # Sets who was at the session to exactly these characters of the campaign.
+  def attendee_ids=(ids)
+    asked = Array(ids).compact_blank.map(&:to_i).uniq
+    wanted = game.characters.where(id: asked).pluck(:id)
+    raise ActiveRecord::RecordNotFound, "Couldn't find every character" if wanted.size != asked.size
+
+    super(wanted)
   end
 
   # Updates a joining client still needs on top of the snapshot.

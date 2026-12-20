@@ -5,10 +5,18 @@ import {
   useParams,
   useSearchParams,
 } from "react-router-dom";
-import { Camera, Check, ChevronLeft, Plus, ScanSearch } from "lucide-react";
+import {
+  ArrowUpCircle,
+  Camera,
+  Check,
+  ChevronLeft,
+  Plus,
+  ScanSearch,
+} from "lucide-react";
 import {
   Client,
   ICharacterType,
+  IGameMember,
   IGameType,
   IJournalEntry,
   IJournalPageImport,
@@ -17,7 +25,7 @@ import {
 import { useAuth } from "../Auth";
 import { useGame } from "../Contexts";
 import { useError } from "../Errors";
-import { GameForm, MembersDialog } from "../Components/Games";
+import { GameForm, LevelUpDialog, MembersDialog } from "../Components/Games";
 import { initials } from "../Components/Shell";
 import {
   DeleteEntriesDialog,
@@ -26,6 +34,7 @@ import {
   PageImportDialog,
   RichPreview,
   SearchSnippet,
+  RecapCard,
   ThingsToRemember,
   useJournalPresence,
 } from "../Components/Journal";
@@ -35,6 +44,7 @@ import {
   NpcsSection,
 } from "../Components/Inventory";
 import { QuestsSection } from "../Components/Quests";
+import { FactionsSection } from "../Components/Factions";
 import { PERSON, THING, missingSet } from "../Components/Journal/mentions";
 import { cn } from "../lib/utils";
 import { useUpLink } from "../Components/Shell/breadcrumbs";
@@ -45,6 +55,7 @@ type Section =
   | "quests"
   | "inventory"
   | "npcs"
+  | "factions"
   | "locations";
 const SECTIONS: Section[] = [
   "journal",
@@ -52,6 +63,7 @@ const SECTIONS: Section[] = [
   "quests",
   "inventory",
   "npcs",
+  "factions",
   "locations",
 ];
 const DESKTOP_SECTIONS: Section[] = [
@@ -59,6 +71,7 @@ const DESKTOP_SECTIONS: Section[] = [
   "quests",
   "inventory",
   "npcs",
+  "factions",
   "locations",
 ];
 const SECTION_LABEL: Record<Section, string> = {
@@ -67,6 +80,7 @@ const SECTION_LABEL: Record<Section, string> = {
   quests: "Quests",
   inventory: "Inventory",
   npcs: "NPCs",
+  factions: "Factions",
   locations: "Places",
 };
 
@@ -99,15 +113,49 @@ const plainText = (node: IRichNode | null | undefined): string =>
 const ENTRY_CARD =
   "flex rounded-[14px] border bg-card p-[14px] text-left text-foreground hover:border-border-strong lg:px-[18px] lg:py-4";
 
+/** Small overlapping initials for who was at an entry's session. */
+const Attendees = ({
+  ids,
+  party,
+}: {
+  ids: number[];
+  party: Map<number, ICharacterType>;
+}) => {
+  const names = ids.flatMap((id) => party.get(id)?.name ?? []);
+  if (names.length === 0) return null;
+  return (
+    <span
+      className="flex items-center"
+      title={`At this session: ${names.join(", ")}`}
+    >
+      <span className="sr-only">At this session: {names.join(", ")}</span>
+      {names.map((name, i) => (
+        <span
+          key={`${name}-${i}`}
+          aria-hidden
+          className={cn(
+            "flex h-7 w-7 items-center justify-center rounded-full border-2 border-card bg-arcane font-mono text-[10px] text-primary-foreground",
+            i > 0 && "-ml-[5px]",
+          )}
+        >
+          {initials(name)}
+        </span>
+      ))}
+    </span>
+  );
+};
+
 const EntryCard = ({
   entry,
   gameId,
   writers,
+  party,
   selection,
 }: {
   entry: IJournalEntry;
   gameId: number;
   writers: string[];
+  party: Map<number, ICharacterType>;
   /** While choosing entries to merge or delete, the card toggles instead. */
   selection?: { selected: boolean; toggle: () => void };
 }) => {
@@ -137,6 +185,10 @@ const EntryCard = ({
           <p className="line-clamp-3 text-[13.5px] leading-[1.6] text-foreground-2">
             <SearchSnippet text={entry.snippet} />
           </p>
+        ) : entry.recap ? (
+          <p className="line-clamp-3 text-[13.5px] leading-[1.6] text-foreground-2">
+            {entry.recap}
+          </p>
         ) : (
           entry.preview && (
             <p className="line-clamp-2 text-[13.5px] leading-[1.6] text-foreground-2">
@@ -155,6 +207,7 @@ const EntryCard = ({
             {writers.join(", ")} {writers.length === 1 ? "is" : "are"} writing
           </span>
         )}
+        <Attendees ids={entry.attendee_ids ?? []} party={party} />
         <span className="ml-auto font-mono text-[12px] text-muted-foreground lg:ml-0">
           {entry.mention_count ?? 0}{" "}
           {entry.mention_count === 1 ? "link" : "links"}
@@ -207,9 +260,12 @@ const EntryCard = ({
 const PartyPanel = ({
   party,
   userId,
+  onLevelUp,
 }: {
   party: ICharacterType[];
   userId?: number;
+  /** Admins and DMs only: open the level-up dialog. */
+  onLevelUp?: () => void;
 }) => (
   <aside className="flex w-full flex-col gap-3 self-start rounded-[14px] border border-border bg-card p-5 lg:w-80 lg:flex-shrink-0">
     <div className="flex items-baseline gap-[10px]">
@@ -218,6 +274,16 @@ const PartyPanel = ({
         {party.length} {party.length === 1 ? "hero" : "heroes"}
       </span>
     </div>
+    {onLevelUp && party.length > 0 && (
+      <button
+        type="button"
+        onClick={onLevelUp}
+        className="flex min-h-[40px] items-center justify-center gap-2 rounded-[10px] border border-border-strong bg-secondary text-[13px] font-medium"
+      >
+        <ArrowUpCircle className="h-4 w-4" />
+        Level up
+      </button>
+    )}
     {party.map((c) => (
       <Link
         key={c.id}
@@ -262,15 +328,32 @@ const Campaign = () => {
   const requested = searchParams.get("section") as Section | null;
   const section: Section =
     requested && SECTIONS.includes(requested) ? requested : "journal";
+  /** Catching up: only entries this character wasn't at (?missed=id). */
+  const missed = Number(searchParams.get("missed")) || null;
   const setSection = (s: Section) =>
-    setSearchParams(s === "journal" ? {} : { section: s }, { replace: true });
+    setSearchParams(
+      s !== "journal"
+        ? { section: s }
+        : missed
+          ? { missed: String(missed) }
+          : {},
+      { replace: true },
+    );
+  const setMissed = (characterId: number | null) =>
+    setSearchParams(characterId ? { missed: String(characterId) } : {}, {
+      replace: true,
+    });
   const onBoard =
     section === "quests" ||
     section === "inventory" ||
     section === "npcs" ||
+    section === "factions" ||
     section === "locations";
   const [editing, setEditing] = useState(false);
   const [showMembers, setShowMembers] = useState(false);
+  const [levelingUp, setLevelingUp] = useState(false);
+  /** The signed-in user is this campaign's admin or DM. */
+  const [manager, setManager] = useState(false);
   /** Photo imports of journal pages still being read or reviewed. */
   const [pageImports, setPageImports] = useState<IJournalPageImport[]>([]);
   const [importing, setImporting] = useState<{ id: number | null } | null>(
@@ -295,12 +378,26 @@ const Campaign = () => {
       .catch((e) => errors.setError(e));
     loadEntries();
     loadPageImports();
+    loadParty();
+    client
+      .get({ path: `/games/${id}/members`, token })
+      .then((r) =>
+        setManager(
+          (r.data ?? []).some(
+            (m: IGameMember) =>
+              m.you && (m.role === "admin" || m.role === "dm"),
+          ),
+        ),
+      )
+      .catch(() => setManager(false));
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [id]);
+
+  const loadParty = () =>
     client
       .get({ path: `/characters?game_id=${id}`, token })
       .then((r) => setParty(r.data ?? []))
       .catch(() => setParty([]));
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [id]);
 
   const needle = query.trim().toLowerCase();
   const searching = needle.length >= MIN_SEARCH;
@@ -418,7 +515,14 @@ const Campaign = () => {
       </button>
     );
 
-  const visible =
+  const partyById = new Map(party.map((c) => [Number(c.id), c]));
+  const catchingUp = missed ? partyById.get(missed) : undefined;
+  const recorded = (e: IJournalEntry) => (e.attendee_ids ?? []).length > 0;
+  const wasAway = (e: IJournalEntry) =>
+    recorded(e) && !e.attendee_ids.includes(missed!);
+  const unrecorded = entries.filter((e) => !recorded(e)).length;
+  const missedCount = catchingUp ? entries.filter(wasAway).length : 0;
+  const visible = (
     searching && results
       ? results
       : entries.filter(
@@ -427,7 +531,8 @@ const Campaign = () => {
             `${e.title ?? ""} ${plainText(e.preview)}`
               .toLowerCase()
               .includes(needle),
-        );
+        )
+  ).filter((e) => !catchingUp || wasAway(e));
   const status = game.status && STATUS_LABEL[game.status];
 
   return (
@@ -601,6 +706,7 @@ const Campaign = () => {
       )}
       {section === "quests" && <QuestsSection gameId={game.id!} />}
       {section === "npcs" && <NpcsSection gameId={game.id!} />}
+      {section === "factions" && <FactionsSection gameId={game.id!} />}
       {section === "locations" && <LocationsSection gameId={game.id!} />}
 
       <div
@@ -679,8 +785,55 @@ const Campaign = () => {
               </span>
             </button>
           ))}
-          {!needle && !picked && (
-            <ThingsToRemember gameId={game.id!} token={token} />
+          {party.length > 0 && entries.length > 0 && !picked && (
+            <div className="flex flex-wrap items-center gap-x-3 gap-y-2">
+              <label
+                htmlFor="journal-missed"
+                className="font-mono text-[10px] uppercase tracking-[0.1em] text-muted-foreground"
+              >
+                Catch up
+              </label>
+              <select
+                id="journal-missed"
+                value={catchingUp ? String(missed) : ""}
+                onChange={(e) => setMissed(Number(e.target.value) || null)}
+                className="min-h-10 rounded-[9px] border border-border bg-card px-[11px] py-2 text-[14px]"
+              >
+                <option value="">All entries</option>
+                {party.map((c) => (
+                  <option key={c.id} value={String(c.id)}>
+                    Sessions {c.name} missed
+                  </option>
+                ))}
+              </select>
+              {catchingUp && (
+                <span className="text-[13px] text-foreground-2">
+                  {missedCount === 0 ? (
+                    `${catchingUp.name} hasn't missed a recorded session.`
+                  ) : (
+                    <>
+                      {catchingUp.name} missed{" "}
+                      <span className="font-mono">{missedCount}</span>{" "}
+                      {missedCount === 1 ? "session" : "sessions"}.
+                    </>
+                  )}
+                  {unrecorded > 0 && (
+                    <>
+                      {" "}
+                      <span className="font-mono">{unrecorded}</span>{" "}
+                      {unrecorded === 1 ? "entry doesn't" : "entries don't"} say
+                      who was there.
+                    </>
+                  )}
+                </span>
+              )}
+            </div>
+          )}
+          {!needle && !picked && !catchingUp && (
+            <>
+              <RecapCard gameId={game.id!} subject={{ kind: "story" }} />
+              <ThingsToRemember gameId={game.id!} token={token} />
+            </>
           )}
           {picked && (
             <p className="text-[13.5px] text-foreground-2">
@@ -693,6 +846,7 @@ const Campaign = () => {
               entry={entry}
               gameId={game.id!}
               writers={writing[entry.id] ?? []}
+              party={partyById}
               selection={
                 picked
                   ? {
@@ -743,7 +897,11 @@ const Campaign = () => {
           )}
         </section>
         <div className={cn(section === "party" ? "block" : "hidden lg:block")}>
-          <PartyPanel party={party} userId={auth.user?.id} />
+          <PartyPanel
+            party={party}
+            userId={auth.user?.id}
+            onLevelUp={manager ? () => setLevelingUp(true) : undefined}
+          />
         </div>
       </div>
 
@@ -780,6 +938,14 @@ const Campaign = () => {
         setOpen={(open) => !open && setAction(null)}
         onMerged={finishAction}
       />
+      {manager && (
+        <LevelUpDialog
+          gameId={game.id!}
+          open={levelingUp}
+          setOpen={setLevelingUp}
+          onLeveled={loadParty}
+        />
+      )}
       <MembersDialog
         open={showMembers}
         setOpen={setShowMembers}

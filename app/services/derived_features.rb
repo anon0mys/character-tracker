@@ -32,7 +32,7 @@ class DerivedFeatures
     subclass = character.archetype.try(:subclasses_for, character.game_id)&.named(character.subclass)&.first
     return [] unless subclass
 
-    build("subclass", subclass.features)
+    build("subclass", subclass.features.select { |f| f["level"].to_i <= character.level })
   end
 
   def racial_rows

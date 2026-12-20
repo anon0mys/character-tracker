@@ -125,6 +125,8 @@ interface ICharacterType {
   initiative_bonus?: number;
   /** Speed before the active loadout's bonus. */
   base_speed?: number;
+  /** Level-ups the player hasn't seen or still has a choice to make on. */
+  pending_level_ups?: ILevelUp[];
   /** "intelligence", or null for a class that doesn't cast. */
   spellcasting_ability?: string | null;
   temp_hitpoints: number;
@@ -281,6 +283,7 @@ interface INpcType {
   location_id: number | null;
   location_name: string | null;
   holding_count: number;
+  factions: { id: number; name: string }[];
 }
 
 interface ILocationType {
@@ -309,6 +312,17 @@ interface IQuestType {
   giver_name: string | null;
   location_id: number | null;
   location_name: string | null;
+  created_at: string;
+  updated_at: string;
+}
+
+interface IFactionType {
+  id: number;
+  game_id: number;
+  name: string;
+  description: string | null;
+  members: { id: number; name: string; archetype: string | null }[];
+  places: { id: number; name: string }[];
   created_at: string;
   updated_at: string;
 }
@@ -560,6 +574,7 @@ type MentionableType =
   | "Spell"
   | "Location"
   | "Quest"
+  | "Faction"
   | "LoreEntry";
 
 interface IMentionRef {
@@ -573,7 +588,13 @@ interface IMentionResult extends IMentionRef {
 }
 
 /** What AI assist can pull out of a highlighted journal passage. */
-type AssistKind = "items" | "npcs" | "locations" | "lore";
+type AssistKind =
+  | "items"
+  | "npcs"
+  | "locations"
+  | "lore"
+  | "quests"
+  | "factions";
 
 interface IAssistPlace {
   id: number;
@@ -606,8 +627,21 @@ interface IAssistDraft {
   category?: string;
   summary?: string;
   aliases?: string;
+  // quests: status is where the passage leaves it (for a quest the campaign
+  // has, compare with existing.status to see whether it was finished)
+  status?: QuestStatus;
+  reward?: string | null;
+  giver?: IAssistPlace | null;
+  leads_to?: IAssistPlace | null;
+  // factions
+  members?: IAssistPlace[];
+  places?: IAssistPlace[];
+  /** Members or places the passage names that the campaign doesn't have yet. */
+  unknown?: string[];
   /** The Compendium item, NPC, place or lore entry of the same name, if there is one. */
-  existing: (IAssistPlace & Partial<IItemType>) | null;
+  existing:
+    | (IAssistPlace & Partial<IItemType> & { status?: QuestStatus })
+    | null;
 }
 
 interface IAssistResult {
@@ -641,8 +675,12 @@ interface IJournalEntry {
   title: string | null;
   created_at: string;
   updated_at: string;
+  /** Characters who were at the session; empty when it wasn't recorded. */
+  attendee_ids: number[];
   preview?: IRichNode | null;
   mention_count?: number;
+  /** List only: its AI recap, once one has been written. */
+  recap?: string | null;
   /** Search hits only: the matching text, with ⟦ ⟧ around matched words. */
   snippet?: string | null;
   mentions?: IMentionRef[];
@@ -652,7 +690,7 @@ interface IJournalEntry {
   photos?: IJournalEntryPhoto[];
   previous?: Pick<
     IJournalEntry,
-    "id" | "number" | "title" | "played_on"
+    "id" | "number" | "title" | "played_on" | "attendee_ids"
   > | null;
   next?: Pick<IJournalEntry, "id" | "number" | "title" | "played_on"> | null;
 }
@@ -720,6 +758,38 @@ interface ITagMentionsResult {
 }
 
 /** A passage marked important in a journal entry ("Things to remember"). */
+/** An entry a recap passage came from. */
+interface IRecapSource {
+  id: number;
+  number: number;
+  title: string | null;
+}
+
+/** One passage of a recap and the entries it came from. */
+interface IRecapPassage {
+  text: string;
+  entries: IRecapSource[];
+}
+
+/**
+ * An AI recap of the journal: one entry's, the campaign's "Story so far", or
+ * one character's story. "none" until the first is written; while "writing",
+ * the previous recap (if any) is still there to show.
+ */
+interface IRecap {
+  status: "none" | "writing" | "ready" | "failed";
+  error: string | null;
+  summary: string | null;
+  paragraphs: IRecapPassage[];
+  /** Loose ends (Story so far) or unfinished business (a character). */
+  threads: IRecapPassage[];
+  generated_at: string | null;
+  /** The journal has changed since it was written. */
+  stale: boolean;
+  /** How many entries it reads from now. */
+  source_count: number;
+}
+
 interface IJournalImportant {
   entry_id: number;
   number: number;
@@ -730,6 +800,54 @@ interface IJournalImportant {
 
 /** A member's part in a campaign; admins and DMs run it. */
 type GameRole = "player" | "admin" | "dm";
+
+/** A level a DM granted, as its character's sheet shows it. */
+interface ILevelUp {
+  id: number;
+  from_level: number;
+  to_level: number;
+  hp_gained: number;
+  hp_roll: number | null;
+  /** This level brings an ability score increase (or a feat) for the player to pick. */
+  ability_choice: boolean;
+  choice: {
+    abilities?: Record<string, number>;
+    feat?: string;
+    feat_id?: number;
+  };
+  subclass: string | null;
+  seen_at: string | null;
+  chosen_at: string | null;
+  created_at: string;
+  leveled_by: string | null;
+  features: { name: string; description?: string; category: string }[];
+  slots_before: number[];
+  slots_after: number[];
+}
+
+/** A character in the DM's level-up dialog: what the next level needs. */
+interface ILevelUpCandidate {
+  id: number;
+  name: string;
+  player: string | null;
+  archetype: string;
+  level: number;
+  subclass: string | null;
+  subclass_label: string | null;
+  subclass_options: string[];
+  needs_subclass: boolean;
+  ability_choice_next: boolean;
+  hit_die: string;
+  con_modifier: number;
+  average_gain: number;
+  max_level: boolean;
+  last_level_up: {
+    id: number;
+    from_level: number;
+    to_level: number;
+    created_at: string;
+  } | null;
+}
 
 interface IGameMember {
   id: number;
@@ -831,6 +949,7 @@ export type {
   ILocationType,
   IQuestType,
   QuestStatus,
+  IFactionType,
   ICharacterTrackerType,
   IGameType,
   GameStatus,
@@ -878,8 +997,13 @@ export type {
   IUntaggedMentions,
   ITagMentionsResult,
   IJournalImportant,
+  IRecap,
+  IRecapPassage,
+  IRecapSource,
   GameRole,
   IGameMember,
+  ILevelUp,
+  ILevelUpCandidate,
   IGameInvite,
   IInvitePreview,
   IJournalDraftEntry,

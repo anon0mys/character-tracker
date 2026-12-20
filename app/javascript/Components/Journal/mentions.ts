@@ -31,7 +31,7 @@ const COMPENDIUM_TAB: Record<string, string> = {
   LoreEntry: "lore",
 };
 
-/** Where a chip leads: the character sheet, the campaign's NPC, place or quest, or the Compendium entry. */
+/** Where a chip leads: the character sheet, the campaign's NPC, place, quest or faction, or the Compendium entry. */
 const hrefFor = (
   { type, id }: Pick<IMentionRef, "type" | "id">,
   gameId?: number,
@@ -42,6 +42,8 @@ const hrefFor = (
     return `/campaigns/${gameId}?section=locations&place=${id}`;
   if (type === "Quest")
     return `/campaigns/${gameId}?section=quests&quest=${id}`;
+  if (type === "Faction")
+    return `/campaigns/${gameId}?section=factions&faction=${id}`;
   return `/compendium/${COMPENDIUM_TAB[type]}?id=${id}`;
 };
 
@@ -196,6 +198,7 @@ const journalMentions = (ctxRef: ContextRef) => [
 
 export {
   journalMentions,
+  fetchResults,
   hrefFor,
   refKey,
   missingSet,

@@ -9,6 +9,7 @@ import LoadoutBar from "./LoadoutBar";
 import PinnedHp from "./PinnedHp";
 import SpellDetail from "./SpellDetail";
 import VitalsCard from "./VitalsCard";
+import LevelUpCard from "./LevelUpCard";
 
 export {
   SheetAccessProvider,
@@ -30,4 +31,5 @@ export {
   PinnedHp,
   SpellDetail,
   VitalsCard,
+  LevelUpCard,
 };

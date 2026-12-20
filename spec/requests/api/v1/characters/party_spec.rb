@@ -19,6 +19,7 @@ describe "party visibility (Phase 5)" do
     row = party.find { |c| c["name"] == "Kai" }
     expect(row).to be_present
     expect(row["current_hitpoints"]).to be_present
+    expect(row["max_hitpoints"]).to eq kai.max_hitpoints
     expect(row["user_id"]).to eq owner.id
 
     # viewer can read Kai's sheet, but changing it stays owner-only

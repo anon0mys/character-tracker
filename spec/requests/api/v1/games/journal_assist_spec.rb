@@ -123,6 +123,52 @@ describe "/api/v1/games/:game_id/journal_assist" do
       expect(json["data"].first).to include("type" => "Location", "label" => "Gilded Stag")
     end
 
+    it "creates quests and closes ones the person agreed the passage finished" do
+      duke = create(:npc, game:, name: "Duke", location: nil)
+      keep = create(:location, game:)
+      amulet = create(:quest, game:, name: "Recover the Amulet")
+      rumour = create(:quest, game:, name: "Chase the Rumour")
+
+      save("quests", [
+             { existing_id: amulet.id, name: amulet.name, status: "done", written_as: "the amulet" },
+             { existing_id: rumour.id, name: rumour.name, status: nil, written_as: "rumour" },
+             { name: "Clear the Keep", description: "Rats.", status: "open", reward: "50 gp", giver_id: duke.id,
+               location_id: keep.id, written_as: "clear the keep" },
+           ])
+
+      expect(response).to have_http_status(:created)
+      expect(amulet.reload.status).to eq("done")
+      expect(rumour.reload.status).to eq("open")
+      expect(game.quests.find_by!(name: "Clear the Keep"))
+        .to have_attributes(status: "open", reward: "50 gp", giver: duke, location: keep, description: "Rats.")
+      expect(json["data"].pluck("type")).to eq(%w[Quest Quest Quest])
+    end
+
+    it "creates factions with members and places, and links existing ones" do
+      known = create(:faction, game:, name: "The Zhentarim")
+      mira = create(:npc, game:, location: nil)
+      dock = create(:location, game:)
+
+      save("factions", [
+             { existing_id: known.id, name: known.name, written_as: "Zhents" },
+             { name: "The Ashen Hand", description: "A cult.", npc_ids: [mira.id], location_ids: [dock.id],
+               written_as: "Ashen Hand" },
+           ])
+
+      hand = game.factions.find_by!(name: "The Ashen Hand")
+      expect(hand).to have_attributes(description: "A cult.", npcs: [mira], locations: [dock])
+      expect(json["data"].pluck("type", "id")).to eq([["Faction", known.id], ["Faction", hand.id]])
+    end
+
+    it "won't make another campaign's NPCs members of a faction" do
+      stranger = create(:npc, game: create(:game), location: nil)
+
+      save("factions", [{ name: "The Ashen Hand", npc_ids: [stranger.id], written_as: "x" }])
+
+      expect(response).to have_http_status(:not_found)
+      expect(game.factions).to be_empty
+    end
+
     it "saves nothing when one record fails, and never touches another campaign" do
       other = create(:npc, game: create(:game), name: "Stranger", location: nil)
 

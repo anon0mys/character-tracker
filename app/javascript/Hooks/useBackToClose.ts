@@ -36,4 +36,22 @@ const useBackToClose = (open: boolean, close: () => void) => {
   }, [open, id]);
 };
 
+/**
+ * Runs `next` once an overlay that is closing right now has dropped its
+ * history entry. Opening another overlay before that Back lands would have it
+ * closed straight away.
+ */
+const afterOverlayCloses = (next: () => void) => {
+  let done = false;
+  const run = () => {
+    if (done) return;
+    done = true;
+    window.removeEventListener("popstate", run);
+    next();
+  };
+  window.addEventListener("popstate", run);
+  setTimeout(run, 400);
+};
+
+export { afterOverlayCloses };
 export default useBackToClose;

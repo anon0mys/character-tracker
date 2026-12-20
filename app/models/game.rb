@@ -7,9 +7,12 @@ class Game < ApplicationRecord
   enum status: combine_to_hash(STATUSES)
 
   has_many :characters
+  has_many :level_ups, dependent: :destroy
   has_many :journal_entries, dependent: :destroy
+  has_many :recaps, dependent: :delete_all
   has_many :journal_page_imports, dependent: :destroy
   has_many :holdings, dependent: :destroy
+  has_many :factions, dependent: :destroy
   has_many :npcs, dependent: :destroy
   has_many :locations, dependent: :destroy
   has_many :quests, dependent: :delete_all

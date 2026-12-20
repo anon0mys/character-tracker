@@ -5,7 +5,7 @@ module Api
       before_action :set_game
 
       def index
-        npcs = @game.npcs.includes(:location, :holdings).order(:name)
+        npcs = @game.npcs.includes(:location, :holdings, :factions).order(:name)
         render json: NpcSerializer.render(npcs, root: :data)
       end
 

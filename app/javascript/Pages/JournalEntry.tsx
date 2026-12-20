@@ -11,13 +11,16 @@ import {
   DeleteEntriesDialog,
   EntryPhotos,
   JournalEditor,
+  RecapCard,
   useJournalPresencePing,
   useJournalSync,
+  WhoWasThere,
 } from "../Components/Journal";
 import { hrefFor, missingSet, refKey } from "../Components/Journal/mentions";
 import { toast } from "../Components/ui";
 import { cn } from "../lib/utils";
 import { useBreadcrumbLabel, useUpLink } from "../Components/Shell/breadcrumbs";
+import { useIsDesktop } from "../Hooks/useIsDesktop";
 
 /** Cursor colours: the theme's accents, so a writer keeps one colour everywhere. */
 const CURSOR_COLORS = [
@@ -110,9 +113,16 @@ const JournalEntry = () => {
   );
   const [title, setTitle] = useState("");
   const [mine, setMine] = useState<ICharacterType | null>(null);
+  const [party, setParty] = useState<ICharacterType[]>([]);
   const [links, setLinks] = useState<IMentionRef[]>([]);
   const { synced, status, gone } = useJournalSync(Number(entryId), token);
   const [deleting, setDeleting] = useState(false);
+  // Phones open an entry to read it, so tapping and highlighting don't bring
+  // up the keyboard; Edit switches to writing. Desktop is always editable.
+  const isDesktop = useIsDesktop();
+  const [editing, setEditing] = useState(false);
+  useEffect(() => setEditing(false), [entryId]);
+  const reading = !isDesktop && !editing;
   /** Set once this page deleted the entry itself, so "gone" isn't news. */
   const leaving = useRef(false);
   const writers = useWriters(synced?.awareness);
@@ -137,13 +147,14 @@ const JournalEntry = () => {
       .catch((e) => errors.setError(e));
     client
       .get({ path: `/characters?game_id=${gameId}`, token })
-      .then((r) =>
+      .then((r) => {
+        setParty(r.data ?? []);
         setMine(
           (r.data ?? []).find(
             (c: ICharacterType) => c.user_id === auth.user?.id,
           ) ?? null,
-        ),
-      )
+        );
+      })
       .catch(() => setMine(null));
     if (game?.id !== gameId)
       client
@@ -282,10 +293,14 @@ const JournalEntry = () => {
                 id="entry-title"
                 type="text"
                 value={title}
+                readOnly={reading}
                 placeholder="Untitled"
                 onChange={(e) => setTitle(e.target.value)}
                 onBlur={() => title !== (entry.title ?? "") && save({ title })}
-                className="w-full border-b border-dashed border-border bg-transparent pb-[6px] font-display text-[25px] font-semibold lg:text-[30px]"
+                className={cn(
+                  "w-full border-b border-dashed border-border bg-transparent pb-[6px] font-display text-[25px] font-semibold lg:text-[30px]",
+                  reading && "border-transparent outline-none",
+                )}
               />
             </div>
             <div className="flex flex-col gap-1">
@@ -306,6 +321,15 @@ const JournalEntry = () => {
               />
             </div>
           </div>
+          <WhoWasThere
+            party={party}
+            attendeeIds={entry.attendee_ids}
+            previous={entry.previous}
+            onChange={(attendee_ids) => {
+              setEntry({ ...entry, attendee_ids });
+              save({ attendee_ids });
+            }}
+          />
           {synced ? (
             <JournalEditor
               synced={synced}
@@ -314,6 +338,8 @@ const JournalEntry = () => {
               user={user}
               onLinksChange={setLinks}
               missing={missing}
+              reading={reading}
+              setEditing={isDesktop ? undefined : setEditing}
             />
           ) : (
             <p className="text-[14px] text-muted-foreground">
@@ -323,6 +349,10 @@ const JournalEntry = () => {
         </article>
 
         <aside className="flex w-full flex-col gap-[14px] lg:w-[280px] lg:flex-shrink-0">
+          <RecapCard
+            gameId={gameId}
+            subject={{ kind: "entry", id: entry.id }}
+          />
           {links.length > 0 && (
             <div className="flex flex-col gap-3 rounded-[14px] border border-border bg-card p-[18px]">
               <h2 className="font-display text-[19px] font-semibold">
@@ -372,7 +402,7 @@ const JournalEntry = () => {
   );
 };
 
-type EntryNavTarget = NonNullable<IJournalEntry["previous"]>;
+type EntryNavTarget = NonNullable<IJournalEntry["next"]>;
 
 /** One half of the previous / next pair; disabled at either end of the journal. */
 const EntryNavButton = ({

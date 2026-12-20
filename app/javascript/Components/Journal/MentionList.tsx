@@ -15,6 +15,7 @@ const GROUPS: { type: MentionableType; label: string }[] = [
   { type: "Npc", label: "NPCs" },
   { type: "Location", label: "Places" },
   { type: "Quest", label: "Quests" },
+  { type: "Faction", label: "Factions" },
   { type: "Spell", label: "Spells" },
   { type: "Monster", label: "Monsters" },
   { type: "Item", label: "Items" },
@@ -27,6 +28,7 @@ interface MentionListProps {
   items: IMentionResult[];
   command: (item: IMentionResult) => void;
   onCreate?: () => void;
+  className?: string;
 }
 
 interface MentionListHandle {
@@ -35,7 +37,7 @@ interface MentionListHandle {
 
 /** The @ / # typeahead: results grouped by type, plus "Create NPC" / "Create item". */
 const MentionList = forwardRef<MentionListHandle, MentionListProps>(
-  ({ kind, query, items, command, onCreate }, ref) => {
+  ({ kind, query, items, command, onCreate, className }, ref) => {
     const canCreate = query.trim().length > 0;
     const ordered = GROUPS.flatMap(({ type }) =>
       items.filter((item) => item.type === type),
@@ -72,7 +74,12 @@ const MentionList = forwardRef<MentionListHandle, MentionListProps>(
     const tint = kind === "people" ? "bg-arcane-soft" : "bg-proficiency-soft";
 
     return (
-      <div className="flex w-[340px] max-w-full flex-col gap-[2px] rounded-[12px] border border-border-strong bg-card p-2 text-[14px] shadow-lg">
+      <div
+        className={cn(
+          "flex w-[340px] max-w-full flex-col gap-[2px] rounded-[12px] border border-border-strong bg-card p-2 text-[14px] shadow-lg",
+          className,
+        )}
+      >
         {GROUPS.map(({ type, label }) => {
           const group = ordered.filter((item) => item.type === type);
           if (group.length === 0) return null;

@@ -1,7 +1,7 @@
 module Api
   module V1
     # Typeahead for journal links: kind=people searches this game's characters and NPCs,
-    # kind=things searches items, monsters, spells and lore by name, and this game's places and quests.
+    # kind=things searches items, monsters, spells and lore by name, and this game's places, quests and factions.
     class MentionsController < ApiController
       LIMIT = 5
 
@@ -27,7 +27,7 @@ module Api
       end
 
       def things(game)
-        compendium(game) + places(game) + quests(game)
+        compendium(game) + places(game) + quests(game) + factions(game)
       end
 
       def places(game)
@@ -36,6 +36,10 @@ module Api
 
       def quests(game)
         named(game.quests).map { |quest| result("Quest", quest, "#{quest.status.capitalize} quest") }
+      end
+
+      def factions(game)
+        named(game.factions).map { |faction| result("Faction", faction, "Faction") }
       end
 
       def compendium(game)

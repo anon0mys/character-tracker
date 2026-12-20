@@ -1,6 +1,6 @@
 import React, { useEffect, useState } from "react";
 import { useParams } from "react-router-dom";
-import { MentionedInJournal } from "../Components/Journal";
+import { MentionedInJournal, RecapCard } from "../Components/Journal";
 import { Client, IAttackType, ICharacterType, ISpellListType } from "../Api";
 import { useAuth } from "../Auth";
 import { useError } from "../Errors";
@@ -18,6 +18,8 @@ import {
   LoadoutBar,
   PinnedHp,
   VitalsCard,
+  LevelUpCard,
+  useIsReadOnly,
   SheetAccessProvider,
   ReadOnlyFieldset,
   ReadOnlyBanner,
@@ -89,9 +91,10 @@ const CharacterDisplay = () => {
   const [editingAttack, setEditingAttack] = useState<IAttackType | undefined>();
   const [spellListFormOpen, setSpellListFormOpen] = useState(false);
   const [mobileSection, setMobileSection] = useState<
-    "combat" | "abilities" | "skills" | "bio"
+    "combat" | "abilities" | "skills" | "bio" | "story"
   >("combat");
   const { patch } = useCharacterPatch(character, setCharacter);
+  const readOnly = useIsReadOnly(character);
   const auth = useAuth();
   const client = Client();
   const errors = useError();
@@ -157,11 +160,26 @@ const CharacterDisplay = () => {
     );
   }
 
+  // Their part in the campaign's story, from the journal.
+  const story = character.game_id ? (
+    <RecapCard
+      gameId={character.game_id}
+      subject={{
+        kind: "character",
+        id: Number(character.id),
+        name: character.name,
+      }}
+    />
+  ) : null;
+
   return (
     <SheetAccessProvider character={character}>
       <div className="flex flex-col gap-[14px]">
         <IdentityHeader character={character} onRested={setCharacter} />
         <ReadOnlyBanner name={character.name} />
+        {!readOnly && (
+          <LevelUpCard character={character} onChange={setCharacter} />
+        )}
 
         <ReadOnlyFieldset>
           <LoadoutBar character={character} onChange={setCharacter} />
@@ -203,6 +221,7 @@ const CharacterDisplay = () => {
             />
           </div>
 
+          {story}
           <MentionedInJournal
             type="Character"
             id={character.id ? Number(character.id) : undefined}
@@ -217,21 +236,23 @@ const CharacterDisplay = () => {
             <PinnedHp character={character} patch={patch} />
           </ReadOnlyFieldset>
           <div className="flex gap-[6px] overflow-x-auto px-4 pb-1 pt-3">
-            {(["combat", "abilities", "skills", "bio"] as const).map((sec) => (
-              <button
-                key={sec}
-                type="button"
-                onClick={() => setMobileSection(sec)}
-                className={cn(
-                  "min-h-[40px] flex-shrink-0 rounded-full px-4 text-[13px] capitalize",
-                  mobileSection === sec
-                    ? "bg-foreground text-background font-semibold"
-                    : "border border-border bg-card text-foreground-2",
-                )}
-              >
-                {sec}
-              </button>
-            ))}
+            {(["combat", "abilities", "skills", "bio", "story"] as const).map(
+              (sec) => (
+                <button
+                  key={sec}
+                  type="button"
+                  onClick={() => setMobileSection(sec)}
+                  className={cn(
+                    "min-h-[40px] flex-shrink-0 rounded-full px-4 text-[13px] capitalize",
+                    mobileSection === sec
+                      ? "bg-foreground text-background font-semibold"
+                      : "border border-border bg-card text-foreground-2",
+                  )}
+                >
+                  {sec}
+                </button>
+              ),
+            )}
           </div>
           <div className="px-4 pt-3">
             {mobileSection === "combat" && (
@@ -292,9 +313,15 @@ const CharacterDisplay = () => {
                 <span className="text-[11px] text-muted-foreground">
                   Edit bio on the Features tab.
                 </span>
+              </div>
+            )}
+            {mobileSection === "story" && (
+              <div className="flex flex-col gap-3">
+                {story}
                 <MentionedInJournal
                   type="Character"
                   id={character.id ? Number(character.id) : undefined}
+                  className="rounded-2xl border border-border bg-card p-4"
                 />
               </div>
             )}
