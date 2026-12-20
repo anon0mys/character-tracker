@@ -198,6 +198,7 @@ const journalMentions = (ctxRef: ContextRef) => [
 
 export {
   journalMentions,
+  fetchResults,
   hrefFor,
   refKey,
   missingSet,

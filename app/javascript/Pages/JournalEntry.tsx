@@ -19,6 +19,7 @@ import { hrefFor, missingSet, refKey } from "../Components/Journal/mentions";
 import { toast } from "../Components/ui";
 import { cn } from "../lib/utils";
 import { useBreadcrumbLabel, useUpLink } from "../Components/Shell/breadcrumbs";
+import { useIsDesktop } from "../Hooks/useIsDesktop";
 
 /** Cursor colours: the theme's accents, so a writer keeps one colour everywhere. */
 const CURSOR_COLORS = [
@@ -115,6 +116,12 @@ const JournalEntry = () => {
   const [links, setLinks] = useState<IMentionRef[]>([]);
   const { synced, status, gone } = useJournalSync(Number(entryId), token);
   const [deleting, setDeleting] = useState(false);
+  // Phones open an entry to read it, so tapping and highlighting don't bring
+  // up the keyboard; Edit switches to writing. Desktop is always editable.
+  const isDesktop = useIsDesktop();
+  const [editing, setEditing] = useState(false);
+  useEffect(() => setEditing(false), [entryId]);
+  const reading = !isDesktop && !editing;
   /** Set once this page deleted the entry itself, so "gone" isn't news. */
   const leaving = useRef(false);
   const writers = useWriters(synced?.awareness);
@@ -285,10 +292,14 @@ const JournalEntry = () => {
                 id="entry-title"
                 type="text"
                 value={title}
+                readOnly={reading}
                 placeholder="Untitled"
                 onChange={(e) => setTitle(e.target.value)}
                 onBlur={() => title !== (entry.title ?? "") && save({ title })}
-                className="w-full border-b border-dashed border-border bg-transparent pb-[6px] font-display text-[25px] font-semibold lg:text-[30px]"
+                className={cn(
+                  "w-full border-b border-dashed border-border bg-transparent pb-[6px] font-display text-[25px] font-semibold lg:text-[30px]",
+                  reading && "border-transparent outline-none",
+                )}
               />
             </div>
             <div className="flex flex-col gap-1">
@@ -326,6 +337,8 @@ const JournalEntry = () => {
               user={user}
               onLinksChange={setLinks}
               missing={missing}
+              reading={reading}
+              setEditing={isDesktop ? undefined : setEditing}
             />
           ) : (
             <p className="text-[14px] text-muted-foreground">
