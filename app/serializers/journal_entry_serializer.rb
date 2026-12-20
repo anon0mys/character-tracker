@@ -15,6 +15,8 @@ class JournalEntrySerializer < Blueprinter::Base
   view :list do
     field(:preview) { |entry| Array(entry.body["content"]).find { |block| block["content"].present? } }
     field(:mention_count) { |entry| entry.journal_mentions.size }
+    # Its AI recap (JournalRecap), once one has been written.
+    field(:recap) { |entry| entry.recap&.summary }
   end
 
   # A search hit: the list view plus the matching text, with

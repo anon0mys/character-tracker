@@ -7,7 +7,7 @@ module Api
       # ?q= searches the entries' titles and text (JournalSearch): best match
       # first, each with a snippet of where it matched.
       def index
-        entries = @game.journal_entries.includes(:journal_mentions, :journal_attendances).order(number: :desc)
+        entries = @game.journal_entries.includes(:journal_mentions, :journal_attendances, :recap).order(number: :desc)
         if params[:q].present?
           entries = JournalSearch.call(entries, params[:q])
           render json: JournalEntrySerializer.render(entries, view: :search, root: :data)

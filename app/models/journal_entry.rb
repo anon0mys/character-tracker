@@ -5,6 +5,7 @@ class JournalEntry < ApplicationRecord
   belongs_to :game
   has_many :journal_entry_updates, dependent: :delete_all
   has_many :journal_mentions, dependent: :delete_all
+  has_one :recap, as: :subject, dependent: :delete
   has_many :photos, -> { order(:position) }, class_name: "JournalEntryPhoto", dependent: :delete_all
   # Who was at the session. None means it wasn't recorded, not that nobody came.
   has_many :journal_attendances, dependent: :delete_all

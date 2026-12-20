@@ -11,6 +11,7 @@ import {
   DeleteEntriesDialog,
   EntryPhotos,
   JournalEditor,
+  RecapCard,
   useJournalPresencePing,
   useJournalSync,
   WhoWasThere,
@@ -335,6 +336,10 @@ const JournalEntry = () => {
         </article>
 
         <aside className="flex w-full flex-col gap-[14px] lg:w-[280px] lg:flex-shrink-0">
+          <RecapCard
+            gameId={gameId}
+            subject={{ kind: "entry", id: entry.id }}
+          />
           {links.length > 0 && (
             <div className="flex flex-col gap-3 rounded-[14px] border border-border bg-card p-[18px]">
               <h2 className="font-display text-[19px] font-semibold">

@@ -9,6 +9,7 @@ class Game < ApplicationRecord
   has_many :characters
   has_many :level_ups, dependent: :destroy
   has_many :journal_entries, dependent: :destroy
+  has_many :recaps, dependent: :delete_all
   has_many :journal_page_imports, dependent: :destroy
   has_many :holdings, dependent: :destroy
   has_many :factions, dependent: :destroy
