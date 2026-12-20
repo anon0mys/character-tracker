@@ -6,13 +6,23 @@ import StarterKit from "@tiptap/starter-kit";
 import Collaboration from "@tiptap/extension-collaboration";
 import CollaborationCursor from "@tiptap/extension-collaboration-cursor";
 import { Awareness } from "y-protocols/awareness";
-import { Bold, Heading3, Italic, List, Sparkles, Star } from "lucide-react";
+import {
+  Bold,
+  Check,
+  Heading3,
+  Italic,
+  List,
+  Pencil,
+  Sparkles,
+  Star,
+} from "lucide-react";
 import {
   AssistKind,
   Client,
   IAssistLink,
   IItemType,
   IMentionRef,
+  IMentionResult,
   INpcType,
 } from "../../Api";
 import { useError } from "../../Errors";
@@ -42,6 +52,8 @@ import { MentionKind } from "./MentionList";
 import { Important, IMPORTANT } from "./important";
 import AssistDialog, { ASSIST_KINDS } from "./AssistDialog";
 import FindMentionsDialog from "./FindMentionsDialog";
+import TagPicker from "./TagPicker";
+import { afterOverlayCloses } from "../../Hooks/useBackToClose";
 import { Highlight, highlightOf, linkHighlight, wholeEntryOf } from "./assist";
 
 interface JournalEditorProps {
@@ -52,6 +64,20 @@ interface JournalEditorProps {
   onLinksChange: (links: IMentionRef[]) => void;
   /** refKeys of chips whose record was deleted; shown as plain text. */
   missing?: Set<string>;
+  /**
+   * Phones only: the entry is read, not edited, so tapping and highlighting
+   * text never brings up the keyboard. Highlighted text can still be tagged.
+   */
+  reading?: boolean;
+  /** Switches a phone between reading and editing. */
+  setEditing?: (editing: boolean) => void;
+}
+
+/** Highlighted words being tagged from read mode. */
+interface Tagging {
+  kind: MentionKind;
+  text: string;
+  range: Range;
 }
 
 /**
@@ -212,9 +238,11 @@ const Toolbar = ({
 const AccessoryBar = ({
   editor,
   onAssist,
+  onDone,
 }: {
   editor: Editor;
   onAssist: StartAssist;
+  onDone: () => void;
 }) => (
   <div className="fixed inset-x-0 bottom-0 z-50 flex items-center gap-[6px] border-t border-border bg-rail px-2 pb-[14px] pt-[6px] lg:hidden">
     <button
@@ -286,12 +314,127 @@ const AccessoryBar = ({
     <button
       type="button"
       className="ml-auto min-h-11 rounded-[10px] px-3 text-[14px] font-semibold text-primary"
-      onClick={() => editor.commands.blur()}
+      onMouseDown={(e) => e.preventDefault()}
+      onClick={onDone}
     >
       Done
     </button>
   </div>
 );
+
+const pill =
+  "flex min-h-11 items-center gap-[7px] rounded-full border border-border-strong bg-card px-4 text-[14px] font-semibold shadow-lg";
+
+/**
+ * On a phone, floats above the bottom tabs: Edit while reading, Done while
+ * editing with the keyboard down. Highlighting text while reading swaps
+ * Edit for ways to tag it.
+ */
+const PhoneBar = ({
+  editor,
+  reading,
+  highlighted,
+  onTag,
+  onAssist,
+  setEditing,
+}: {
+  editor: Editor;
+  reading: boolean;
+  /** Text in the entry is highlighted right now (read mode). */
+  highlighted: boolean;
+  onTag: (kind: MentionKind) => void;
+  onAssist: StartAssist;
+  setEditing: (editing: boolean) => void;
+}) => {
+  // Buttons keep the highlight: a tap would otherwise clear it.
+  const keep = (e: React.MouseEvent) => e.preventDefault();
+  return (
+    <div className="pointer-events-none sticky bottom-3 z-30 flex justify-end lg:hidden">
+      {reading && highlighted ? (
+        <div className="pointer-events-auto flex w-full items-center gap-[6px] rounded-[14px] border border-border-strong bg-card p-[6px] shadow-lg">
+          <button
+            type="button"
+            onMouseDown={keep}
+            onClick={() => onTag("people")}
+            className="min-h-11 whitespace-nowrap rounded-[10px] bg-arcane-soft px-3 font-mono text-[14px] font-semibold text-arcane-ink"
+          >
+            @ Person
+          </button>
+          <button
+            type="button"
+            onMouseDown={keep}
+            onClick={() => onTag("things")}
+            className="min-h-11 whitespace-nowrap rounded-[10px] bg-proficiency-soft px-3 font-mono text-[14px] font-semibold text-proficiency-ink"
+          >
+            # Thing
+          </button>
+          <button
+            type="button"
+            aria-label="Mark important"
+            aria-pressed={editor.isActive(IMPORTANT)}
+            onMouseDown={keep}
+            onClick={() => editor.chain().toggleImportant().run()}
+            className={cn(
+              "h-11 w-11 rounded-[10px] text-foreground-2",
+              editor.isActive(IMPORTANT) && "bg-secondary text-proficiency-ink",
+            )}
+          >
+            <Star
+              className={cn(
+                "mx-auto h-4 w-4",
+                editor.isActive(IMPORTANT) && "fill-current",
+              )}
+            />
+          </button>
+          <button
+            type="button"
+            aria-label="AI assist on the highlighted text"
+            onMouseDown={keep}
+            onClick={() => onAssist(null)}
+            className="h-11 w-11 rounded-[10px] text-arcane-ink"
+          >
+            <Sparkles className="mx-auto h-4 w-4" />
+          </button>
+          <button
+            type="button"
+            aria-label="Edit entry"
+            onClick={() => setEditing(true)}
+            className="ml-auto h-11 w-11 rounded-[10px] text-foreground-2"
+          >
+            <Pencil className="mx-auto h-4 w-4" />
+          </button>
+        </div>
+      ) : reading ? (
+        <button
+          type="button"
+          onClick={() => setEditing(true)}
+          className={cn(pill, "pointer-events-auto text-primary")}
+        >
+          <Pencil className="h-4 w-4" />
+          Edit
+        </button>
+      ) : (
+        <button
+          type="button"
+          onClick={() => setEditing(false)}
+          className={cn(pill, "pointer-events-auto text-primary")}
+        >
+          <Check className="h-4 w-4" />
+          Done
+        </button>
+      )}
+    </div>
+  );
+};
+
+/** Moves a range in past any spaces at either end of the highlight. */
+const trimRange = (editor: Editor, { from, to }: Range): Range => {
+  const { doc } = editor.state;
+  const blank = (a: number) => /^\s$/.test(doc.textBetween(a, a + 1));
+  while (from < to && blank(from)) from += 1;
+  while (to > from && blank(to - 1)) to -= 1;
+  return { from, to };
+};
 
 const JournalEditor = ({
   synced,
@@ -300,6 +443,8 @@ const JournalEditor = ({
   user,
   onLinksChange,
   missing,
+  reading = false,
+  setEditing,
 }: JournalEditorProps) => {
   const navigate = useNavigate();
   const errors = useError();
@@ -307,7 +452,10 @@ const JournalEditor = ({
     kind: MentionKind;
     name: string;
     range: Range;
+    /** Tagging highlighted words: the chip replaces them, no space after. */
+    inPlace?: boolean;
   } | null>(null);
+  const [tagging, setTagging] = useState<Tagging | null>(null);
   const [focused, setFocused] = useState(false);
   const [assist, setAssist] = useState<{
     kind: AssistKind | null;
@@ -356,19 +504,46 @@ const JournalEditor = ({
   );
 
   useEffect(() => {
+    if (!editor) return;
+    if (reading) editor.commands.blur();
+    editor.setEditable(!reading, false);
+  }, [editor, reading]);
+
+  /**
+   * Read mode: whether text in the entry is highlighted. The browser's
+   * selection is the truth here; the editor keeps its last one after a tap
+   * elsewhere clears the highlight.
+   */
+  const [highlighted, setHighlighted] = useState(false);
+  useEffect(() => {
+    if (!editor || !reading) return setHighlighted(false);
+    const check = () => {
+      const sel = window.getSelection();
+      setHighlighted(
+        !!sel?.anchorNode &&
+          !sel.isCollapsed &&
+          editor.view.dom.contains(sel.anchorNode),
+      );
+    };
+    document.addEventListener("selectionchange", check);
+    return () => document.removeEventListener("selectionchange", check);
+  }, [editor, reading]);
+
+  useEffect(() => {
     editor?.commands.updateUser(user);
   }, [editor, user.name, user.color]);
 
   /** Replaces the typed @/# query with a chip for the record just created. */
   const linkCreated = (node: string, attrs: IMentionRef) => {
     if (!editor || !creating) return;
-    editor
-      .chain()
-      .focus()
-      .insertContentAt(creating.range, [
-        { type: node, attrs },
-        { type: "text", text: " " },
-      ])
+    const chip = { type: node, attrs };
+    const chain = editor.chain();
+    if (!reading) chain.focus();
+    chain
+      .insertContentAt(
+        creating.range,
+        creating.inPlace ? chip : [chip, { type: "text", text: " " }],
+      )
       .run();
     setCreating(null);
     toast({
@@ -424,6 +599,42 @@ const JournalEditor = ({
       });
   };
 
+  /** Read mode: tag the highlighted words with an existing record or a new one. */
+  const startTag = (kind: MentionKind) => {
+    if (!editor || editor.state.selection.empty) return;
+    const range = trimRange(editor, editor.state.selection);
+    const text = editor.state.doc.textBetween(range.from, range.to, " ").trim();
+    if (!text) return;
+    setTagging({ kind, text, range });
+  };
+
+  const tagWith = (item: IMentionResult) => {
+    if (!editor || !tagging) return;
+    const node =
+      item.type === "Character" || item.type === "Npc" ? PERSON : THING;
+    editor
+      .chain()
+      .insertContentAt(tagging.range, {
+        type: node,
+        attrs: { id: item.id, type: item.type, label: item.label },
+      })
+      .run();
+    window.getSelection()?.removeAllRanges();
+    setTagging(null);
+  };
+
+  const createForTag = (name: string) => {
+    if (!tagging) return;
+    const next = {
+      kind: tagging.kind,
+      name: name || tagging.text,
+      range: tagging.range,
+      inPlace: true,
+    };
+    setTagging(null);
+    afterOverlayCloses(() => setCreating(next));
+  };
+
   /** Turns the saved records' names in the highlight into chips. */
   const linkAssisted = (links: IAssistLink[], link: boolean) => {
     const highlight = assist?.highlight;
@@ -441,8 +652,45 @@ const JournalEditor = ({
   return (
     <div className="flex flex-col gap-4">
       <Toolbar editor={editor} onAssist={startAssist} />
-      <EditorContent editor={editor} />
-      {focused && <AccessoryBar editor={editor} onAssist={startAssist} />}
+      {reading && editor.isEmpty && (
+        <p className="text-[15px] text-muted-foreground">
+          Nothing written yet. Tap Edit to start.
+        </p>
+      )}
+      <EditorContent
+        editor={editor}
+        className={cn(reading && "[&>.ProseMirror]:min-h-0")}
+      />
+      {setEditing && !(focused && !reading) && (
+        <PhoneBar
+          editor={editor}
+          reading={reading}
+          highlighted={highlighted && !editor.state.selection.empty}
+          onTag={startTag}
+          onAssist={startAssist}
+          setEditing={setEditing}
+        />
+      )}
+      {focused && !reading && (
+        <AccessoryBar
+          editor={editor}
+          onAssist={startAssist}
+          onDone={() => {
+            editor.commands.blur();
+            setEditing?.(false);
+          }}
+        />
+      )}
+      {tagging && (
+        <TagPicker
+          kind={tagging.kind}
+          text={tagging.text}
+          ctx={ctxRef.current}
+          onClose={() => setTagging(null)}
+          onPick={tagWith}
+          onCreate={createForTag}
+        />
+      )}
       {assist && (
         <AssistDialog
           open
