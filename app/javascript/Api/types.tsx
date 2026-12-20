@@ -679,6 +679,8 @@ interface IJournalEntry {
   attendee_ids: number[];
   preview?: IRichNode | null;
   mention_count?: number;
+  /** List only: its AI recap, once one has been written. */
+  recap?: string | null;
   /** Search hits only: the matching text, with ⟦ ⟧ around matched words. */
   snippet?: string | null;
   mentions?: IMentionRef[];
@@ -756,6 +758,38 @@ interface ITagMentionsResult {
 }
 
 /** A passage marked important in a journal entry ("Things to remember"). */
+/** An entry a recap passage came from. */
+interface IRecapSource {
+  id: number;
+  number: number;
+  title: string | null;
+}
+
+/** One passage of a recap and the entries it came from. */
+interface IRecapPassage {
+  text: string;
+  entries: IRecapSource[];
+}
+
+/**
+ * An AI recap of the journal: one entry's, the campaign's "Story so far", or
+ * one character's story. "none" until the first is written; while "writing",
+ * the previous recap (if any) is still there to show.
+ */
+interface IRecap {
+  status: "none" | "writing" | "ready" | "failed";
+  error: string | null;
+  summary: string | null;
+  paragraphs: IRecapPassage[];
+  /** Loose ends (Story so far) or unfinished business (a character). */
+  threads: IRecapPassage[];
+  generated_at: string | null;
+  /** The journal has changed since it was written. */
+  stale: boolean;
+  /** How many entries it reads from now. */
+  source_count: number;
+}
+
 interface IJournalImportant {
   entry_id: number;
   number: number;
@@ -963,6 +997,9 @@ export type {
   IUntaggedMentions,
   ITagMentionsResult,
   IJournalImportant,
+  IRecap,
+  IRecapPassage,
+  IRecapSource,
   GameRole,
   IGameMember,
   ILevelUp,

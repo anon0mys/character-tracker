@@ -4,6 +4,7 @@ import FindMentionsDialog from "./FindMentionsDialog";
 import JournalEditor from "./JournalEditor";
 import MentionedInJournal from "./MentionedInJournal";
 import PageImportDialog from "./PageImportDialog";
+import RecapCard from "./RecapCard";
 import RichPreview from "./RichPreview";
 import SearchSnippet from "./SearchSnippet";
 import ThingsToRemember from "./ThingsToRemember";
@@ -22,6 +23,7 @@ export {
   JournalEditor,
   MentionedInJournal,
   PageImportDialog,
+  RecapCard,
   RichPreview,
   SearchSnippet,
   ThingsToRemember,

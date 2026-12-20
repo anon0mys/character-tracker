@@ -34,6 +34,7 @@ import {
   PageImportDialog,
   RichPreview,
   SearchSnippet,
+  RecapCard,
   ThingsToRemember,
   useJournalPresence,
 } from "../Components/Journal";
@@ -183,6 +184,10 @@ const EntryCard = ({
         {entry.snippet ? (
           <p className="line-clamp-3 text-[13.5px] leading-[1.6] text-foreground-2">
             <SearchSnippet text={entry.snippet} />
+          </p>
+        ) : entry.recap ? (
+          <p className="line-clamp-3 text-[13.5px] leading-[1.6] text-foreground-2">
+            {entry.recap}
           </p>
         ) : (
           entry.preview && (
@@ -825,7 +830,10 @@ const Campaign = () => {
             </div>
           )}
           {!needle && !picked && !catchingUp && (
-            <ThingsToRemember gameId={game.id!} token={token} />
+            <>
+              <RecapCard gameId={game.id!} subject={{ kind: "story" }} />
+              <ThingsToRemember gameId={game.id!} token={token} />
+            </>
           )}
           {picked && (
             <p className="text-[13.5px] text-foreground-2">
