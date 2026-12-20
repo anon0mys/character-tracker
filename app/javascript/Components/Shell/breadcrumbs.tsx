@@ -68,6 +68,7 @@ const CHARACTER_PAGES: Record<string, string> = {
   edit: "Edit",
   features: "Features",
   notes: "Notes",
+  print: "Print",
   attacks: "Attacks",
   spells: "Spells",
   gear: "Gear",

@@ -136,6 +136,38 @@
 @layer utilities {
 }
 
+/* Printed character sheet. The preview and the printout share one palette:
+   plain paper and black ink in either theme, so a Nocturne user still prints
+   a light sheet and the printer isn't asked to lay down a dark background. */
+.print-paper {
+  --background: 0 0% 100%;
+  --foreground: 0 0% 7%;
+  --card: 0 0% 100%;
+  --muted-foreground: 0 0% 38%;
+  --foreground-2: 0 0% 24%;
+  --border: 0 0% 72%;
+  --border-strong: 0 0% 45%;
+  --hairline: 0 0% 86%;
+  background-color: hsl(var(--background));
+  color: hsl(var(--foreground));
+}
+
+@media print {
+  @page {
+    margin: 0.4in;
+  }
+  html,
+  body {
+    background: white !important;
+    transition: none;
+  }
+  /* Ticked boxes are filled shapes; keep them when "print backgrounds" is off. */
+  .print-sheet {
+    -webkit-print-color-adjust: exact;
+    print-color-adjust: exact;
+  }
+}
+
 /* Journal editor: other writers' cursors (TipTap collaboration-cursor).
    Outside @layer on purpose: TipTap adds these classes at runtime, so
    Tailwind's content scan never sees them and would purge a layered rule. */
