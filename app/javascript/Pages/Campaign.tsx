@@ -42,20 +42,29 @@ import {
   LocationsSection,
   NpcsSection,
 } from "../Components/Inventory";
+import { QuestsSection } from "../Components/Quests";
 import { PERSON, THING, missingSet } from "../Components/Journal/mentions";
 import { cn } from "../lib/utils";
 import { useUpLink } from "../Components/Shell/breadcrumbs";
 
-type Section = "journal" | "party" | "inventory" | "npcs" | "locations";
+type Section =
+  | "journal"
+  | "party"
+  | "quests"
+  | "inventory"
+  | "npcs"
+  | "locations";
 const SECTIONS: Section[] = [
   "journal",
   "party",
+  "quests",
   "inventory",
   "npcs",
   "locations",
 ];
 const DESKTOP_SECTIONS: Section[] = [
   "journal",
+  "quests",
   "inventory",
   "npcs",
   "locations",
@@ -63,6 +72,7 @@ const DESKTOP_SECTIONS: Section[] = [
 const SECTION_LABEL: Record<Section, string> = {
   journal: "Journal",
   party: "Party",
+  quests: "Quests",
   inventory: "Inventory",
   npcs: "NPCs",
   locations: "Places",
@@ -276,7 +286,10 @@ const Campaign = () => {
   const setSection = (s: Section) =>
     setSearchParams(s === "journal" ? {} : { section: s }, { replace: true });
   const onBoard =
-    section === "inventory" || section === "npcs" || section === "locations";
+    section === "quests" ||
+    section === "inventory" ||
+    section === "npcs" ||
+    section === "locations";
   const [editing, setEditing] = useState(false);
   const [showMembers, setShowMembers] = useState(false);
   const [levelingUp, setLevelingUp] = useState(false);
@@ -624,6 +637,7 @@ const Campaign = () => {
       {section === "inventory" && (
         <CampaignInventory gameId={game.id!} party={party} />
       )}
+      {section === "quests" && <QuestsSection gameId={game.id!} />}
       {section === "npcs" && <NpcsSection gameId={game.id!} />}
       {section === "locations" && <LocationsSection gameId={game.id!} />}
 

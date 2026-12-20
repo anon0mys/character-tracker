@@ -32,7 +32,9 @@ const AddHolding = ({
 
   const fetchItems = (name: string) => {
     setLoading(true);
-    const path = name ? `/items?name=${encodeURIComponent(name)}` : "/items";
+    // The shipped items plus this campaign's homebrew.
+    let path = `/items?game_id=${gameId}`;
+    if (name) path += `&name=${encodeURIComponent(name)}`;
     client
       .get({ path, token: auth.getToken() })
       .then((res) => {

@@ -1,7 +1,9 @@
 class Feat < ApplicationRecord
   include Filterable
+  include Homebrewable
 
-  validates :name, presence: true, uniqueness: { case_sensitive: false }
+  # A homebrew feat a character has taken can't be deleted.
+  has_many :character_feats, dependent: :restrict_with_error
 
   scope :name_eq, ->(name) { where("name ILIKE ?", "%#{name}%") }
   scope :source_eq, ->(source) { where("source ILIKE ?", "%#{source}%") }

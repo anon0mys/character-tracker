@@ -44,10 +44,14 @@ module Api
       end
 
       # An item the Compendium already has gets a copy in the campaign;
-      # anything else becomes a homebrew item first.
+      # anything else becomes one of the campaign's homebrew items first.
       def save_item(record)
         attrs = record.permit(:item_id, :name, :description, :item_type, :quality, :quantity, :holder_type, :holder_id)
-        item = attrs[:item_id].present? ? Item.find(attrs[:item_id]) : Item.create!(new_item_attrs(attrs))
+        item = if attrs[:item_id].present?
+                 Item.visible_to(@game).find(attrs[:item_id])
+               else
+                 @game.items.create!(new_item_attrs(attrs))
+               end
         holder = holder_for(attrs[:holder_type], attrs[:holder_id])
         @game.holdings.create!(item:, holder:, quantity: [attrs[:quantity].to_i, 1].max,
           status: holder.is_a?(Location) ? "stored" : "carried")

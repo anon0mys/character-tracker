@@ -502,6 +502,7 @@ const Features = () => {
           open={featPickerOpen}
           onClose={() => setFeatPickerOpen(false)}
           onPick={addFeat}
+          gameId={character.game_id}
         />
 
         <FeatureForm

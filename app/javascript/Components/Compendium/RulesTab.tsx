@@ -5,16 +5,31 @@ import { useAuth } from "../../Auth";
 import { useError } from "../../Errors";
 import { Input } from "../ui";
 import { cn } from "../../lib/utils";
+import HomebrewMark from "../Shared/HomebrewMark";
+import HomebrewButton from "./homebrew/HomebrewButton";
 
 interface RulesTabProps {
   onSelect: (rule: IRuleType) => void;
   selectedId?: number | null;
   /** Called once the rules arrive, e.g. to open the first one on desktop. */
   onLoad?: (rules: IRuleType[]) => void;
+  /** The campaign whose house rules to include. */
+  gameId?: number | null;
+  /** Bumped after a house rule is saved so the list refetches. */
+  version?: number;
+  /** Add a house rule; missing when no campaign is picked. */
+  onNew?: () => void;
 }
 
-/** The rules by chapter. Search matches names and the rules text. */
-const RulesTab = ({ onSelect, selectedId, onLoad }: RulesTabProps) => {
+/** The rules by chapter, house rules last. Search matches names and text. */
+const RulesTab = ({
+  onSelect,
+  selectedId,
+  onLoad,
+  gameId,
+  version,
+  onNew,
+}: RulesTabProps) => {
   const [rules, setRules] = useState<IRuleType[] | null>(null);
   const [search, setSearch] = useState("");
   const auth = useAuth();
@@ -22,14 +37,17 @@ const RulesTab = ({ onSelect, selectedId, onLoad }: RulesTabProps) => {
 
   useEffect(() => {
     Client()
-      .get({ path: "/rules", token: auth.getToken() })
+      .get({
+        path: gameId ? `/rules?game_id=${gameId}` : "/rules",
+        token: auth.getToken(),
+      })
       .then((res) => {
         setRules(res.data ?? []);
         onLoad?.(res.data ?? []);
       })
       .catch((e) => errors.setError(e));
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, []);
+  }, [gameId, version]);
 
   const chapters = useMemo(() => {
     const query = search.trim().toLowerCase();
@@ -42,8 +60,9 @@ const RulesTab = ({ onSelect, selectedId, onLoad }: RulesTabProps) => {
           rule.body.toLowerCase().includes(query),
       )
       .forEach((rule) => {
-        const last = groups[groups.length - 1];
-        if (last?.category === rule.category) last.rules.push(rule);
+        // House rules can share a chapter with each other in any order.
+        const group = groups.find((g) => g.category === rule.category);
+        if (group) group.rules.push(rule);
         else groups.push({ category: rule.category, rules: [rule] });
       });
     return groups;
@@ -51,14 +70,17 @@ const RulesTab = ({ onSelect, selectedId, onLoad }: RulesTabProps) => {
 
   return (
     <div className="flex min-h-0 w-full flex-col gap-3 lg:w-[300px] lg:flex-shrink-0">
-      <div className="relative">
-        <Search className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
-        <Input
-          placeholder="Search rules… (e.g. grapple, cover)"
-          value={search}
-          onChange={(e) => setSearch(e.target.value)}
-          className="min-h-[40px] pl-9"
-        />
+      <div className="flex gap-2">
+        <div className="relative min-w-0 flex-grow">
+          <Search className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
+          <Input
+            placeholder="Search rules… (e.g. grapple, cover)"
+            value={search}
+            onChange={(e) => setSearch(e.target.value)}
+            className="min-h-[40px] pl-9"
+          />
+        </div>
+        {onNew && <HomebrewButton onClick={onNew} what="house rule" />}
       </div>
       <div className="flex min-h-0 flex-grow flex-col overflow-y-auto rounded-2xl border border-border bg-card py-2 lg:max-h-[calc(100vh-220px)]">
         {rules === null ? (
@@ -88,6 +110,7 @@ const RulesTab = ({ onSelect, selectedId, onLoad }: RulesTabProps) => {
                   )}
                 >
                   {rule.name}
+                  {rule.game_id && <HomebrewMark />}
                 </button>
               ))}
             </section>

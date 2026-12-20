@@ -1,7 +1,8 @@
 class Monster < ApplicationRecord
   include Filterable
+  include Homebrewable
 
-  validates :name, presence: true, uniqueness: { case_sensitive: false }
+  has_many :journal_mentions, as: :mentionable, dependent: :delete_all
 
   scope :id_eq, ->(id) { where(id:) }
   scope :name_eq, ->(name) { where("name ILIKE ?", "%#{name}%") }

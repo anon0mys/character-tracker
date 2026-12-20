@@ -1,6 +1,10 @@
 import React from "react";
 import { IBackgroundType, IBackgroundFeature } from "../../Api";
 import PaneBack from "./PaneBack";
+import HomebrewMark from "../Shared/HomebrewMark";
+import EditHomebrewButton, {
+  CopyToHomebrewButton,
+} from "./homebrew/EditHomebrewButton";
 
 const Caption = ({ children }: { children: React.ReactNode }) => (
   <span className="font-mono text-[10px] uppercase tracking-[0.1em] text-proficiency-ink">
@@ -46,25 +50,37 @@ const RollTable = ({ title, rows }: { title: string; rows?: string[] }) =>
 const BackgroundDetailPane = ({
   background,
   onClose,
+  onEdit,
+  onCopy,
 }: {
   background: IBackgroundType;
   onClose: () => void;
+  /** Edit the campaign's own (homebrew) background. */
+  onEdit?: (background: IBackgroundType) => void;
+  /** Start a homebrew background from this one. */
+  onCopy?: (background: IBackgroundType) => void;
 }) => {
   const chars = background.characteristics ?? {};
   return (
     <div className="flex min-h-0 flex-col gap-4 overflow-y-auto">
       <PaneBack onBack={onClose} label="Back to backgrounds" />
-      <div className="flex items-start gap-2">
+      <div className="flex items-start justify-between gap-3">
         <div className="flex flex-col gap-[3px]">
           <h2 className="font-display text-[26px] font-semibold leading-tight">
             {background.name}
+            {background.game_id && <HomebrewMark />}
           </h2>
-          {background.source && (
+          {background.source && !background.game_id && (
             <span className="text-[13px] italic text-foreground-2">
               {background.source}
             </span>
           )}
         </div>
+        {background.game_id
+          ? onEdit && <EditHomebrewButton onClick={() => onEdit(background)} />
+          : onCopy && (
+              <CopyToHomebrewButton onClick={() => onCopy(background)} />
+            )}
       </div>
 
       <div className="flex flex-col gap-1 rounded-[10px] bg-secondary p-[11px_13px] text-[12.5px] text-foreground-2">

@@ -84,4 +84,15 @@ describe "GET /api/v1/games/:game_id/mentions" do
 
     expect(response).to have_http_status(:not_found)
   end
+
+  it "finds this game's quests among things" do
+    quest = create(:quest, game:, name: "Fire in the Hold", status: "done")
+    create(:quest, game: create(:game), name: "Fire Elsewhere")
+
+    get api_v1_game_mentions_path(game), headers: @auth_headers, params: { kind: "things", q: "fire in" }
+
+    expect(response.parsed_body["data"]).to eq(
+      [{ "type" => "Quest", "id" => quest.id, "label" => "Fire in the Hold", "detail" => "Done quest" }],
+    )
+  end
 end

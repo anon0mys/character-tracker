@@ -22,7 +22,7 @@ class LevelUpChoice
 
   def choose_feat!(feat_id)
     check_choosable!
-    feat = Feat.find(feat_id)
+    feat = Feat.visible_to(character.game_id).find(feat_id)
     LevelUp.transaction do
       character_feat = character.character_feats.create!(feat:)
       record!("feat_id" => feat.id, "feat" => feat.name, "character_feat_id" => character_feat.id)

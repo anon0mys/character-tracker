@@ -9,10 +9,12 @@ interface FeatPickerProps {
   open: boolean;
   onClose: () => void;
   onPick: (feat: IFeatType) => void;
+  /** The character's campaign, whose homebrew feats to include. */
+  gameId?: number | null;
 }
 
 /** Search the feats compendium and hand one back to the caller. */
-const FeatPicker = ({ open, onClose, onPick }: FeatPickerProps) => {
+const FeatPicker = ({ open, onClose, onPick, gameId }: FeatPickerProps) => {
   const [feats, setFeats] = useState<IFeatType[]>([]);
   const [search, setSearch] = useState("");
   const [loading, setLoading] = useState(false);
@@ -23,7 +25,8 @@ const FeatPicker = ({ open, onClose, onPick }: FeatPickerProps) => {
 
   const fetchFeats = (name: string) => {
     setLoading(true);
-    const path = name ? `/feats?name=${name}` : "/feats";
+    let path = gameId ? `/feats?game_id=${gameId}` : "/feats?";
+    if (name) path += `&name=${encodeURIComponent(name)}`;
     client
       .get({ path, token: auth.getToken() })
       .then((res) => {
