@@ -8,6 +8,7 @@ import RightPanel from "./RightPanel";
 import LoadoutBar from "./LoadoutBar";
 import PinnedHp from "./PinnedHp";
 import SpellDetail from "./SpellDetail";
+import VitalsCard from "./VitalsCard";
 
 export {
   SheetAccessProvider,
@@ -28,4 +29,5 @@ export {
   LoadoutBar,
   PinnedHp,
   SpellDetail,
+  VitalsCard,
 };

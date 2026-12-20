@@ -21,6 +21,7 @@ import { Check } from "lucide-react";
 import { Client, IItemType, item_types, qualities } from "../../Api";
 import { useAuth } from "../../Auth";
 import { useError } from "../../Errors";
+import { useGame } from "../../Contexts";
 
 interface ItemFormProps {
   item?: IItemType;
@@ -56,19 +57,30 @@ const ItemForm = ({
   const auth = useAuth();
   const client = Client();
   const errors = useError();
+  // Homebrew items belong to the campaign they're made in.
+  const { game } = useGame();
 
   useEffect(() => {
     item && setItemData(item);
   }, []);
 
   const makeRequest = () => {
-    var path = "/items";
+    if (!game?.id) return Promise.reject(new Error("Pick a campaign first."));
+    let path = `/games/${game.id}/items`;
+    const {
+      id: _id,
+      game_id: _game,
+      homebrew: _homebrew,
+      ...fields
+    } = itemData;
     const payload = {
-      ...itemData,
-      tags: tagText
-        .split(",")
-        .map((t) => t.trim())
-        .filter(Boolean),
+      item: {
+        ...fields,
+        tags: tagText
+          .split(",")
+          .map((t) => t.trim())
+          .filter(Boolean),
+      },
     };
     if (itemData.id) {
       path += `/${itemData.id}`;
@@ -101,7 +113,7 @@ const ItemForm = ({
       <DialogContent className="max-w-2xl max-h-[90vh] overflow-y-auto border-border bg-card ">
         <DialogHeader>
           <DialogTitle className="text-primary">
-            {item ? "Edit Item" : "Add Item"}
+            {item ? `Edit ${item.name}` : "Add a homebrew item"}
           </DialogTitle>
         </DialogHeader>
         <form
@@ -174,18 +186,6 @@ const ItemForm = ({
                   onChange={(e) => setTagText(e.target.value)}
                 />
               </div>
-            </div>
-            <div className="flex items-center space-x-2">
-              <Checkbox
-                id="homebrew"
-                checked={!!itemData.homebrew}
-                onCheckedChange={(checked) =>
-                  setItemData({ ...itemData, homebrew: !!checked })
-                }
-              />
-              <Label htmlFor="homebrew" className="cursor-pointer">
-                Homebrew
-              </Label>
             </div>
             <div className="space-y-2">
               <Label htmlFor="quality">Quality</Label>

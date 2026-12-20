@@ -177,8 +177,8 @@ module RaceWars
     end
 
     def homebrew_item(row)
-      Item.where("lower(name) = ?", row["name"].downcase).first ||
-        Item.create!(homebrew_attributes(row))
+      Item.visible_to(game).named(row["name"]).first ||
+        game.items.create!(homebrew_attributes(row))
     end
 
     def homebrew_attributes(row)

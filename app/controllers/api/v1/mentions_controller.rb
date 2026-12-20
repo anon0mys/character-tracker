@@ -1,7 +1,7 @@
 module Api
   module V1
     # Typeahead for journal links: kind=people searches this game's characters and NPCs,
-    # kind=things searches items, monsters, spells and lore by name, and this game's places.
+    # kind=things searches items, monsters, spells and lore by name, and this game's places and quests.
     class MentionsController < ApiController
       LIMIT = 5
 
@@ -27,17 +27,21 @@ module Api
       end
 
       def things(game)
-        compendium(game) + places(game)
+        compendium(game) + places(game) + quests(game)
       end
 
       def places(game)
         named(game.locations).map { |place| result("Location", place, place.location_type.capitalize) }
       end
 
+      def quests(game)
+        named(game.quests).map { |quest| result("Quest", quest, "#{quest.status.capitalize} quest") }
+      end
+
       def compendium(game)
-        named(Spell).map { |spell| result("Spell", spell, "#{spell.level} · #{spell.school}") } +
-          named(Monster).map { |monster| result("Monster", monster, "CR #{monster.challenge_rating}") } +
-          named(Item).map { |item| result("Item", item, item.quality.to_s.tr("_", " ")) } +
+        found(Spell.visible_to(game).reorder(nil), "Spell") { |spell| "#{spell.level} · #{spell.school}" } +
+          found(Monster.visible_to(game), "Monster") { |monster| "CR #{monster.challenge_rating}" } +
+          found(Item.visible_to(game), "Item") { |item| item.quality.to_s.tr("_", " ") } +
           named(LoreEntry.visible_to(game)).map { |entry| result("LoreEntry", entry, lore_detail(entry)) }
       end
 
@@ -46,6 +50,16 @@ module Api
         return entry.category unless entry.homebrew?
 
         [LoreEntry::HOMEBREW, entry.category].uniq.join(" · ")
+      end
+
+      # Matching records with the block's detail; a campaign's own spells,
+      # monsters and items read "Homebrew · <detail>".
+      def found(scope, type)
+        named(scope).map do |record|
+          detail = yield(record)
+          detail = [Homebrewable::HOMEBREW, detail.presence].compact.join(" · ") if record.homebrew?
+          result(type, record, detail)
+        end
       end
 
       def named(scope)

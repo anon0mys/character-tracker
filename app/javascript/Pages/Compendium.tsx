@@ -39,11 +39,25 @@ import ClassDetailPane from "../Components/Compendium/ClassDetailPane";
 import ClassForm from "../Components/Compendium/homebrew/ClassForm";
 import SubclassForm from "../Components/Compendium/homebrew/SubclassForm";
 import RaceForm from "../Components/Compendium/homebrew/RaceForm";
+import MonsterForm from "../Components/Compendium/homebrew/MonsterForm";
+import SpellForm from "../Components/Compendium/homebrew/SpellForm";
+import FeatForm from "../Components/Compendium/homebrew/FeatForm";
+import BackgroundForm from "../Components/Compendium/homebrew/BackgroundForm";
+import RuleForm from "../Components/Compendium/homebrew/RuleForm";
 import useOrigins from "../Hooks/useOrigins";
 import { useGame } from "../Contexts";
 import { useIsDesktop } from "../Hooks/useIsDesktop";
 import useRecordView from "../Hooks/useRecordView";
 import { PHONE_TAKEOVER } from "../Components/Shared/recordPanel";
+
+/** Tabs whose homebrew forms share one state here (races, classes and lore have their own). */
+type BrewKind = "spells" | "monsters" | "feats" | "backgrounds" | "rules";
+type BrewRecord =
+  | ISpellType
+  | IMonsterType
+  | IFeatType
+  | IBackgroundType
+  | IRuleType;
 
 const tabs = [
   { key: "spells", label: "Spells" },
@@ -102,6 +116,15 @@ const Compendium = () => {
   >(undefined);
   const [classVersion, setClassVersion] = useState(0);
   const [raceVersion, setRaceVersion] = useState(0);
+  // Spells, monsters, feats, backgrounds and house rules: the open form
+  // (record null adds; a shipped record starts a copy) and per-tab versions.
+  const [brew, setBrew] = useState<
+    { kind: BrewKind; record: BrewRecord | null } | undefined
+  >(undefined);
+  const [versions, setVersions] = useState<Record<string, number>>({});
+  const bump = (kind: string) =>
+    setVersions((v) => ({ ...v, [kind]: (v[kind] ?? 0) + 1 }));
+  const [rulesLoaded, setRulesLoaded] = useState<IRuleType[]>([]);
   const lore = useLore(game?.id, active === "lore");
   // The homebrew form: closed, writing a new entry (null), or editing one.
   const [loreForm, setLoreForm] = useState<
@@ -202,6 +225,48 @@ const Compendium = () => {
     closeDetail();
   };
 
+  const brewSetters: Record<BrewKind, (record: any) => void> = {
+    spells: setSelected,
+    monsters: setSelectedMonster,
+    feats: setSelectedFeat,
+    backgrounds: setSelectedBackground,
+    rules: setSelectedRule,
+  };
+
+  // After a homebrew save the list refetches; show the saved record.
+  const brewSaved = (record: BrewRecord) => {
+    if (!brew) return;
+    const editing = !!brew.record?.game_id;
+    setBrew(undefined);
+    bump(brew.kind);
+    brewSetters[brew.kind](record);
+    if (!editing && record.id) view.open({ id: record.id });
+  };
+
+  const brewDeleted = () => {
+    if (!brew) return;
+    bump(brew.kind);
+    setBrew(undefined);
+    closeDetail();
+  };
+
+  // Edit (the campaign's own) and Copy to homebrew (a shipped one) for a
+  // detail pane; neither without a campaign.
+  const brewActions = (kind: BrewKind) =>
+    game
+      ? {
+          onEdit: (record: BrewRecord) => setBrew({ kind, record }),
+          onCopy: (record: BrewRecord) => setBrew({ kind, record }),
+        }
+      : {};
+  const newBrew = (kind: BrewKind) =>
+    game ? () => setBrew({ kind, record: null }) : undefined;
+
+  const itemSaved = (item: IItemType) => {
+    setSelectedItem(item);
+    bump("items");
+  };
+
   const classPane = (onClose?: () => void) =>
     selectedClass && (
       <ClassDetailPane
@@ -255,7 +320,10 @@ const Compendium = () => {
     };
     if (!linkedId || !select[active]) return;
     Client()
-      .get({ path: `/${active}?id=${linkedId}`, token: auth.getToken() })
+      .get({
+        path: `/${active}?id=${linkedId}${game?.id ? `&game_id=${game.id}` : ""}`,
+        token: auth.getToken(),
+      })
       .then((r) => r.data?.[0] && select[active](r.data[0]))
       .catch(() => undefined);
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -334,7 +402,11 @@ const Compendium = () => {
           <RulesTab
             onSelect={pick(setSelectedRule)}
             selectedId={selectedRule?.id}
+            gameId={game?.id}
+            version={versions.rules}
+            onNew={newBrew("rules")}
             onLoad={(rules) => {
+              setRulesLoaded(rules);
               // A link's ?id= opens that rule; otherwise start on the list.
               const linked = rules.find((r) => String(r.id) === linkedId);
               if (linked) setSelectedRule(linked);
@@ -343,7 +415,10 @@ const Compendium = () => {
           {selectedRule && isDesktop && (
             <div className="hidden min-w-0 flex-grow overflow-y-auto rounded-2xl border border-border bg-card p-[22px_26px] lg:block lg:max-h-[calc(100vh-170px)]">
               <div className="mx-auto max-w-[72ch]">
-                <RuleDetailPane rule={selectedRule} />
+                <RuleDetailPane
+                  rule={selectedRule}
+                  onEdit={brewActions("rules").onEdit}
+                />
               </div>
             </div>
           )}
@@ -392,12 +467,16 @@ const Compendium = () => {
           <BackgroundsTab
             onSelect={pick(setSelectedBackground)}
             selectedId={selectedBackground?.id}
+            gameId={game?.id}
+            version={versions.backgrounds}
+            onNew={newBrew("backgrounds")}
           />
           {selectedBackground && isDesktop && (
             <div className="hidden w-[396px] flex-shrink-0 rounded-2xl border border-border bg-card p-[22px] lg:flex">
               <BackgroundDetailPane
                 background={selectedBackground}
                 onClose={closeDetail}
+                {...brewActions("backgrounds")}
               />
             </div>
           )}
@@ -407,10 +486,17 @@ const Compendium = () => {
           <FeatsTab
             onSelect={pick(setSelectedFeat)}
             selectedId={selectedFeat?.id}
+            gameId={game?.id}
+            version={versions.feats}
+            onNew={newBrew("feats")}
           />
           {selectedFeat && isDesktop && (
             <div className="hidden w-[396px] flex-shrink-0 rounded-2xl border border-border bg-card p-[22px] lg:flex">
-              <FeatDetailPane feat={selectedFeat} onClose={closeDetail} />
+              <FeatDetailPane
+                feat={selectedFeat}
+                onClose={closeDetail}
+                {...brewActions("feats")}
+              />
             </div>
           )}
         </div>
@@ -419,12 +505,16 @@ const Compendium = () => {
           <MonstersTab
             onSelect={pick(setSelectedMonster)}
             selectedId={selectedMonster?.id}
+            gameId={game?.id}
+            version={versions.monsters}
+            onNew={newBrew("monsters")}
           />
           {selectedMonster && isDesktop && (
             <div className="hidden w-[396px] flex-shrink-0 rounded-2xl border border-border bg-card p-[22px] lg:flex">
               <MonsterDetailPane
                 monster={selectedMonster}
                 onClose={closeDetail}
+                {...brewActions("monsters")}
               />
             </div>
           )}
@@ -434,19 +524,35 @@ const Compendium = () => {
           <ItemsTab
             onSelect={pick(setSelectedItem)}
             selectedId={selectedItem?.id}
+            gameId={game?.id}
+            version={versions.items}
           />
           {selectedItem && isDesktop && (
             <div className="hidden w-[396px] flex-shrink-0 rounded-2xl border border-border bg-card p-[22px] lg:flex">
-              <ItemDetailPane item={selectedItem} onClose={closeDetail} />
+              <ItemDetailPane
+                item={selectedItem}
+                onClose={closeDetail}
+                onSaved={itemSaved}
+              />
             </div>
           )}
         </div>
       ) : (
         <div className="flex min-h-0 flex-grow gap-4">
-          <SpellsTab onSelect={pick(setSelected)} selectedId={selected?.id} />
+          <SpellsTab
+            onSelect={pick(setSelected)}
+            selectedId={selected?.id}
+            gameId={game?.id}
+            version={versions.spells}
+            onNew={newBrew("spells")}
+          />
           {selected && isDesktop && (
             <div className="hidden w-[396px] flex-shrink-0 rounded-2xl border border-border bg-card p-[22px] lg:flex">
-              <DetailPane spell={selected} onClose={closeDetail} />
+              <DetailPane
+                spell={selected}
+                onClose={closeDetail}
+                {...brewActions("spells")}
+              />
             </div>
           )}
         </div>
@@ -455,19 +561,31 @@ const Compendium = () => {
       {/* Phone: detail as a dialog takeover */}
       {selected && !isDesktop && (
         <div className={PHONE_TAKEOVER}>
-          <DetailPane spell={selected} onClose={closeDetail} />
+          <DetailPane
+            spell={selected}
+            onClose={closeDetail}
+            {...brewActions("spells")}
+          />
         </div>
       )}
 
       {selectedItem && !isDesktop && (
         <div className={PHONE_TAKEOVER}>
-          <ItemDetailPane item={selectedItem} onClose={closeDetail} />
+          <ItemDetailPane
+            item={selectedItem}
+            onClose={closeDetail}
+            onSaved={itemSaved}
+          />
         </div>
       )}
 
       {selectedMonster && !isDesktop && (
         <div className={PHONE_TAKEOVER}>
-          <MonsterDetailPane monster={selectedMonster} onClose={closeDetail} />
+          <MonsterDetailPane
+            monster={selectedMonster}
+            onClose={closeDetail}
+            {...brewActions("monsters")}
+          />
         </div>
       )}
 
@@ -528,13 +646,18 @@ const Compendium = () => {
           <BackgroundDetailPane
             background={selectedBackground}
             onClose={closeDetail}
+            {...brewActions("backgrounds")}
           />
         </div>
       )}
 
       {selectedRule && !isDesktop && (
         <div className={PHONE_TAKEOVER}>
-          <RuleDetailPane rule={selectedRule} onClose={closeDetail} />
+          <RuleDetailPane
+            rule={selectedRule}
+            onClose={closeDetail}
+            onEdit={brewActions("rules").onEdit}
+          />
         </div>
       )}
 
@@ -566,9 +689,74 @@ const Compendium = () => {
         />
       )}
 
+      {game?.id && brew?.kind === "monsters" && (
+        <MonsterForm
+          open
+          monster={brew.record as IMonsterType | null}
+          gameId={game.id}
+          campaignName={game.name}
+          onClose={() => setBrew(undefined)}
+          onSaved={brewSaved}
+          onDeleted={brewDeleted}
+        />
+      )}
+      {game?.id && brew?.kind === "spells" && (
+        <SpellForm
+          open
+          spell={brew.record as ISpellType | null}
+          gameId={game.id}
+          campaignName={game.name}
+          onClose={() => setBrew(undefined)}
+          onSaved={brewSaved}
+          onDeleted={brewDeleted}
+        />
+      )}
+      {game?.id && brew?.kind === "feats" && (
+        <FeatForm
+          open
+          feat={brew.record as IFeatType | null}
+          gameId={game.id}
+          campaignName={game.name}
+          onClose={() => setBrew(undefined)}
+          onSaved={brewSaved}
+          onDeleted={brewDeleted}
+        />
+      )}
+      {game?.id && brew?.kind === "backgrounds" && (
+        <BackgroundForm
+          open
+          background={brew.record as IBackgroundType | null}
+          gameId={game.id}
+          campaignName={game.name}
+          onClose={() => setBrew(undefined)}
+          onSaved={brewSaved}
+          onDeleted={brewDeleted}
+        />
+      )}
+      {game?.id && brew?.kind === "rules" && (
+        <RuleForm
+          open
+          rule={brew.record as IRuleType | null}
+          gameId={game.id}
+          campaignName={game.name}
+          categories={Array.from(
+            new Set(
+              rulesLoaded.filter((r) => r.game_id).map((r) => r.category),
+            ),
+          )}
+          onClose={() => setBrew(undefined)}
+          onSaved={brewSaved}
+          onDeleted={brewDeleted}
+        />
+      )}
+
       {selectedFeat && !isDesktop && (
         <div className={PHONE_TAKEOVER}>
-          <FeatDetailPane feat={selectedFeat} onClose={closeDetail} />
+          <FeatDetailPane
+            feat={selectedFeat}
+            onClose={closeDetail}
+            {...brewActions("feats")}
+          />
         </div>
       )}
     </div>

@@ -48,8 +48,9 @@ describe "GET /api/v1/items" do
       end
 
       it "filters by homebrew" do
-        create(:item, name: "Wynmaw", homebrew: true, source: "Race Wars", tags: ["magic item"])
-        get "#{api_v1_items_path}?homebrew=true", headers: @auth_headers
+        game = create(:game).tap { |g| create(:user_game, game: g, user:) }
+        create(:item, name: "Wynmaw", game:, source: "Race Wars", tags: ["magic item"])
+        get "#{api_v1_items_path}?homebrew=true&game_id=#{game.id}", headers: @auth_headers
         result = response.parsed_body
         expect(result["data"].pluck("name")).to eq ["Wynmaw"]
         expect(result["data"].first).to include("source" => "Race Wars", "tags" => ["magic item"])
@@ -74,9 +75,10 @@ describe "GET /api/v1/items" do
       end
 
       it "is able to combine filters" do
-        create(:item, homebrew: true, quality: "legendary", item_type: "weapon")
+        game = create(:game).tap { |g| create(:user_game, game: g, user:) }
+        create(:item, game:, quality: "legendary", item_type: "weapon")
         get(
-          "#{api_v1_items_path}?homebrew=true&quality=legendary&item_type=weapon",
+          "#{api_v1_items_path}?homebrew=true&quality=legendary&item_type=weapon&game_id=#{game.id}",
           headers: @auth_headers,
         )
         result = response.parsed_body

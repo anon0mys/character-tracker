@@ -3,7 +3,19 @@ import { ICharacterType } from "../../Api";
 import { cn } from "../../lib/utils";
 import { signed } from "./format";
 
+const ABBR: Record<string, string> = {
+  strength: "str",
+  dexterity: "dex",
+  constitution: "con",
+  intelligence: "int",
+  wisdom: "wis",
+  charisma: "cha",
+};
+
 const CombatCard = ({ character }: { character: ICharacterType }) => {
+  // Classes that don't cast send nulls: leave their spell tiles off.
+  const casts = character.spell_save_dc != null;
+  const ability = ABBR[character.spellcasting_ability ?? ""] ?? "mod";
   const tiles: {
     label: string;
     value: string;
@@ -26,20 +38,24 @@ const CombatCard = ({ character }: { character: ICharacterType }) => {
     {
       label: "Passive perc.",
       value: `${character.perception}`,
-      sub: "10 + wis",
+      sub: "10 + perception",
     },
-    {
-      label: "Spell save DC",
-      value: `${character.spell_save_dc}`,
-      sub: "8 + prof + int",
-      tone: "arcane",
-    },
-    {
-      label: "Spell attack",
-      value: signed(character.spell_attack_mod),
-      sub: "prof + int",
-      tone: "arcane",
-    },
+    ...(casts
+      ? ([
+          {
+            label: "Spell save DC",
+            value: `${character.spell_save_dc}`,
+            sub: `8 + prof + ${ability}`,
+            tone: "arcane",
+          },
+          {
+            label: "Spell attack",
+            value: signed(character.spell_attack_mod),
+            sub: `prof + ${ability}`,
+            tone: "arcane",
+          },
+        ] as const)
+      : []),
     {
       label: "Concentration",
       value: signed(character.concentration),

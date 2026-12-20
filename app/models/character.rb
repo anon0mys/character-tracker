@@ -63,7 +63,8 @@ class Character < ApplicationRecord
   # rows, the campaign's homebrew included.
   def sync_origin_ids
     self.archetype_id = Archetype.visible_to(game_id).id_for(self[:archetype]) if self[:archetype].present?
-    assign_attributes(race_id: Race.visible_to(game_id).id_for(race), background_id: Background.id_for(background))
+    assign_attributes(race_id: Race.visible_to(game_id).id_for(race),
+      background_id: Background.visible_to(game_id).id_for(background))
   end
 
   def add_proficiency(ability)
@@ -78,12 +79,24 @@ class Character < ApplicationRecord
     initiative_bonus + modifier_for(:dexterity)
   end
 
+  # Passive Perception: 10 plus the Perception skill, proficiency and
+  # expertise included.
   def perception
-    10 + modifier_for(:wisdom)
+    perceptive = proficiencies.include?(:perception)
+    10 + skill_row("Perception", "wisdom", perceptive, expertise.include?("perception"))[:modifier]
   end
 
+  # The usual 5e max: the whole hit die at 1st level, then the die's average
+  # (rounded up) at each level after, plus Con every level and never less
+  # than 1 a level. hp_adjustment covers rolled HP, Tough and the like.
   def total_hitpoints
-    (archetype.hit_die.split("d").last.to_i + modifier_for(:constitution)) * level
+    die = archetype.hit_die.to_s.split("d").last.to_i
+    con = modifier_for(:constitution)
+    return hp_adjustment.to_i if level.to_i < 1
+
+    first = [die + con, 1].max
+    later = [(die / 2) + 1 + con, 1].max * (level - 1)
+    first + later + hp_adjustment.to_i
   end
 
   def max_hitpoints
@@ -91,7 +104,7 @@ class Character < ApplicationRecord
   end
 
   def current_hitpoints
-    self[:current_hitpoints] || max_hitpoints
+    [self[:current_hitpoints] || max_hitpoints, max_hitpoints].min
   end
 
   def hit_die_type
@@ -110,30 +123,17 @@ class Character < ApplicationRecord
     archetype.spell_slot_level_at_level(level)
   end
 
-  def take_short_rest!
-    character_trackers.where(reset_on: "short_rest").update_all(current_uses: 0) # rubocop:disable Rails/SkipsModelValidations
-    return unless pact_slot_level && spell_slots_used["pact"].to_i.positive?
-
-    slots = spell_slots_used.dup
-    slots["pact"] = 0
-    update!(spell_slots_used: slots)
+  # Rests live in CharacterRest; each returns what changed, a line apiece.
+  def take_short_rest!(hit_dice: 0, roll: 0)
+    CharacterRest.new(self).short!(hit_dice:, roll:)
   end
 
   def take_long_rest!
-    recovered = [hit_dice_remaining.to_i + [level / 2, 1].max, level].min
-    update!(
-      current_hitpoints: total_hitpoints, # bonus cleared, base formula becomes the new max
-      temp_hitpoints: 0,
-      max_hitpoints_bonus: 0,
-      spell_slots_used: {},
-      hit_dice_remaining: recovered,
-      death_save_successes: 0,
-      death_save_failures: 0,
-      exhaustion: [exhaustion - 1, 0].max,
-    )
-    character_trackers
-      .where(reset_on: %w[short_rest long_rest dawn])
-      .update_all(current_uses: 0) # rubocop:disable Rails/SkipsModelValidations
+    CharacterRest.new(self).long!
+  end
+
+  def hit_dice_left
+    (hit_dice_remaining || level).to_i
   end
 
   def ac

@@ -201,7 +201,7 @@ class JournalAssist
   end
 
   def enrich_items(record)
-    item = Item.find_by("LOWER(name) = ?", record["name"].downcase)
+    item = Item.visible_to(game).named(record["name"]).first
     existing = item && { "id" => item.id, "name" => item.name, "item_type" => item.item_type,
                          "quality" => item.quality, "description" => item.description }
     record.merge("quantity" => [record["quantity"].to_i, 1].max, "held_by" => person_or_place(record["held_by"]),

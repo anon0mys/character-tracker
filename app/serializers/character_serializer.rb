@@ -9,7 +9,8 @@ class CharacterSerializer < Blueprinter::Base
     :death_save_failures, :exhaustion, :spell_slots_used, :spell_slots_max,
     :pact_slot_level, :concentration_spell, :notes, :conditions,
     :subclass, :subrace, :trait, :ideal, :flaw, :bond, :languages,
-    :copper, :silver, :electrum, :gold, :platinum, :updated_at
+    :copper, :silver, :electrum, :gold, :platinum, :updated_at,
+    :ac_bonus, :initiative_bonus, :hp_adjustment
 
   association :current_spell_list, blueprint: SpellListSerializer
   association :attacks, blueprint: AttackSerializer
@@ -67,6 +68,16 @@ class CharacterSerializer < Blueprinter::Base
     }
   end
 
+  # Speed before the active loadout's bonus, for the edit form.
+  field :base_speed do |character, _options|
+    character[:speed].to_i
+  end
+
+  # "intelligence", or nil for a class that doesn't cast.
+  field :spellcasting_ability do |character, _options|
+    character.archetype.try(:spellcasting_ability).presence
+  end
+
   field :skills do |character, _options|
     character.skills
   end
@@ -85,9 +96,10 @@ class CharacterSerializer < Blueprinter::Base
     th = character.game&.hp_thresholds || {}
     mangled = th["mangled"] || 0.25
     bloodied = th["bloodied"] || 0.5
-    if character.current_hitpoints < (character.total_hitpoints * mangled).floor
+    max = character.max_hitpoints
+    if character.current_hitpoints < (max * mangled).floor
       "Mangled"
-    elsif character.current_hitpoints < (character.total_hitpoints * bloodied).floor
+    elsif character.current_hitpoints < (max * bloodied).floor
       "Bloodied"
     else
       "Healthy"

@@ -45,7 +45,10 @@ const AddSpellForm = ({ spell, opened, onClose, onSubmit }: AddSpellProps) => {
     client
       .get({ path: `/characters`, token: auth.getToken() })
       .then((response) => {
-        const list: ICharacterType[] = response.data;
+        // A campaign's homebrew spell only goes on that campaign's characters.
+        const list: ICharacterType[] = (response.data ?? []).filter(
+          (c: ICharacterType) => !spell?.game_id || c.game_id === spell.game_id,
+        );
         const currentId = auth.currentCharacter?.id;
         const sorted = currentId
           ? [...list].sort((a, b) => {

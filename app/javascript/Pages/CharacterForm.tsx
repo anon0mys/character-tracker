@@ -48,6 +48,7 @@ const characterSchema = z.object({
     .number()
     .max(20, "Initiative bonus cannot be greater than 20"),
   acBonus: z.number().max(20, "AC bonus cannot be greater than 20"),
+  hpAdjustment: z.number().min(-500).max(500),
   proficiencies: z.array(z.string()),
   strength: z.number().min(1).max(30, "Strength must be between 1 and 30"),
   dexterity: z.number().min(1).max(30, "Dexterity must be between 1 and 30"),
@@ -90,6 +91,7 @@ const CharacterForm = () => {
       speed: 30,
       initiativeBonus: 0,
       acBonus: 0,
+      hpAdjustment: 0,
       proficiencies: [],
       strength: 10,
       dexterity: 10,
@@ -121,9 +123,12 @@ const CharacterForm = () => {
               alignmentCodes[character.alignment] || character.alignment || "",
             age: character.age || 20,
             level: character.level || 1,
-            speed: character.speed || 30,
-            initiativeBonus: character.initiative || 0,
-            acBonus: character.ac || 0,
+            // The bonuses, not the totals: the sheet adds Dex, armor and the
+            // active loadout on top.
+            speed: character.base_speed ?? character.speed ?? 30,
+            initiativeBonus: character.initiative_bonus ?? 0,
+            acBonus: character.ac_bonus ?? 0,
+            hpAdjustment: character.hp_adjustment ?? 0,
             proficiencies: character.proficiencies || [],
             strength: character.strength?.value || 10,
             dexterity: character.dexterity?.value || 10,
@@ -145,9 +150,13 @@ const CharacterForm = () => {
   }, [id, isEditMode]);
 
   const handleSubmit = (values: CharacterFormData) => {
+    const { initiativeBonus, acBonus, hpAdjustment, ...rest } = values;
     const data = {
       game_id: game && game.id,
-      ...values,
+      ...rest,
+      initiative_bonus: initiativeBonus,
+      ac_bonus: acBonus,
+      hp_adjustment: hpAdjustment,
     };
 
     if (isEditMode && id) {

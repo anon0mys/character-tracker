@@ -8,6 +8,8 @@ import { Button, Input } from "../ui";
 import { DropdownMenu, DropdownMenuTrigger, DropdownMenuContent } from "../ui";
 import { Search, X, Loader2 } from "lucide-react";
 import { cn } from "../../lib/utils";
+import HomebrewMark from "../Shared/HomebrewMark";
+import HomebrewButton from "./homebrew/HomebrewButton";
 
 const cols = "grid grid-cols-[2.4fr_0.6fr_1.2fr_1fr_1fr_0.8fr] gap-3";
 const isConc = (s: ISpellType) =>
@@ -18,9 +20,21 @@ const levelLabel = (l: string) =>
 interface SpellsTabProps {
   onSelect: (spell: ISpellType) => void;
   selectedId?: number | null;
+  /** The campaign whose homebrew spells to include. */
+  gameId?: number | null;
+  /** Bumped after a homebrew save so the list refetches. */
+  version?: number;
+  /** Add a homebrew spell; missing when no campaign is picked. */
+  onNew?: () => void;
 }
 
-const SpellsTab = ({ onSelect, selectedId }: SpellsTabProps) => {
+const SpellsTab = ({
+  onSelect,
+  selectedId,
+  gameId,
+  version,
+  onNew,
+}: SpellsTabProps) => {
   const [spells, setSpells] = useState<ISpellType[]>([]);
   const [loading, setLoading] = useState(true);
   const [pagination, setPagination] = useState<IPaginationType>({
@@ -47,7 +61,8 @@ const SpellsTab = ({ onSelect, selectedId }: SpellsTabProps) => {
   const fetchSpells = (page = 1) => {
     setLoading(true);
     let path = `/spells?page=${page}`;
-    if (search) path += `&name=${search}`;
+    if (gameId) path += `&game_id=${gameId}`;
+    if (search) path += `&name=${encodeURIComponent(search)}`;
     if (archetypeFilters.length)
       path += `&archetype=${archetypeFilters.join(",")}`;
     if (levelFilters.length) path += `&level=${levelFilters.join(",")}`;
@@ -66,7 +81,7 @@ const SpellsTab = ({ onSelect, selectedId }: SpellsTabProps) => {
   useEffect(() => {
     fetchSpells();
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [search, archetypeFilters, schoolFilters, levelFilters]);
+  }, [search, archetypeFilters, schoolFilters, levelFilters, gameId, version]);
 
   const totalPages = pagination.pages || 0;
   const page = pagination.page || 1;
@@ -113,6 +128,7 @@ const SpellsTab = ({ onSelect, selectedId }: SpellsTabProps) => {
           </DropdownMenuTrigger>
           <DropdownMenuContent>{schoolMenuItems}</DropdownMenuContent>
         </DropdownMenu>
+        {onNew && <HomebrewButton onClick={onNew} what="spell" />}
       </div>
 
       <div className="flex min-h-0 flex-grow flex-col overflow-hidden rounded-2xl border border-border bg-card">
@@ -144,7 +160,10 @@ const SpellsTab = ({ onSelect, selectedId }: SpellsTabProps) => {
                     : "hover:bg-secondary",
                 )}
               >
-                <span className="text-[14px] font-semibold">{spell.name}</span>
+                <span className="min-w-0 text-[14px] font-semibold">
+                  {spell.name}
+                  {spell.game_id && <HomebrewMark />}
+                </span>
                 <span className="font-mono text-[13px]">
                   {levelLabel(spell.level)}
                 </span>

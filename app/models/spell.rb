@@ -1,6 +1,11 @@
 class Spell < ApplicationRecord
   extend Combinable
   include Filterable
+  include Homebrewable
+
+  # A homebrew spell on someone's spell list can't be deleted.
+  has_many :spell_list_items, dependent: :restrict_with_error
+  has_many :journal_mentions, as: :mentionable, dependent: :delete_all
 
   LEVELS = %w[cantrip 1 2 3 4 5 6 7 8 9].freeze
   SCHOOLS = %w[abjuration conjuration divination enchantment evocation illusion necromancy transmutation].freeze
@@ -11,8 +16,7 @@ class Spell < ApplicationRecord
 
   validates :archetypes, array: { presence: true, inclusion: { in: Archetypes.names.map(&:to_s) } }
   validates :components, array: { presence: true, inclusion: { in: COMPONENTS } }
-  validates :name, :casting_time, :range, :duration, presence: true
-  validates :name, uniqueness: { case_sensitive: false }
+  validates :casting_time, :range, :duration, presence: true
 
   default_scope { by_level }
   scope :by_level, -> { order(order_by_level) }
