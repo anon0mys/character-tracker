@@ -283,6 +283,7 @@ interface INpcType {
   location_id: number | null;
   location_name: string | null;
   holding_count: number;
+  factions: { id: number; name: string }[];
 }
 
 interface ILocationType {
@@ -311,6 +312,17 @@ interface IQuestType {
   giver_name: string | null;
   location_id: number | null;
   location_name: string | null;
+  created_at: string;
+  updated_at: string;
+}
+
+interface IFactionType {
+  id: number;
+  game_id: number;
+  name: string;
+  description: string | null;
+  members: { id: number; name: string; archetype: string | null }[];
+  places: { id: number; name: string }[];
   created_at: string;
   updated_at: string;
 }
@@ -562,6 +574,7 @@ type MentionableType =
   | "Spell"
   | "Location"
   | "Quest"
+  | "Faction"
   | "LoreEntry";
 
 interface IMentionRef {
@@ -881,6 +894,7 @@ export type {
   ILocationType,
   IQuestType,
   QuestStatus,
+  IFactionType,
   ICharacterTrackerType,
   IGameType,
   GameStatus,

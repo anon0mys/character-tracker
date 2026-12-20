@@ -10,7 +10,7 @@
 #
 # It's strongly recommended that you check this file into your version control system.
 
-ActiveRecord::Schema.define(version: 2026_12_19_230000) do
+ActiveRecord::Schema.define(version: 2026_12_20_010000) do
 
   # These are extensions that must be enabled in order to support this database
   enable_extension "plpgsql"
@@ -188,8 +188,8 @@ ActiveRecord::Schema.define(version: 2026_12_19_230000) do
     t.bigint "location_id"
     t.datetime "created_at", precision: 6, null: false
     t.datetime "updated_at", precision: 6, null: false
-    t.index ["faction_id"], name: "index_faction_locations_on_faction_id", unique: true
-    t.index ["location_id"], name: "index_faction_locations_on_location_id", unique: true
+    t.index ["faction_id", "location_id"], name: "index_faction_locations_on_faction_id_and_location_id", unique: true
+    t.index ["location_id"], name: "index_faction_locations_on_location_id"
   end
 
   create_table "faction_npcs", force: :cascade do |t|
@@ -197,15 +197,17 @@ ActiveRecord::Schema.define(version: 2026_12_19_230000) do
     t.bigint "faction_id"
     t.datetime "created_at", precision: 6, null: false
     t.datetime "updated_at", precision: 6, null: false
-    t.index ["faction_id"], name: "index_faction_npcs_on_faction_id", unique: true
-    t.index ["npc_id"], name: "index_faction_npcs_on_npc_id", unique: true
+    t.index ["faction_id", "npc_id"], name: "index_faction_npcs_on_faction_id_and_npc_id", unique: true
+    t.index ["npc_id"], name: "index_faction_npcs_on_npc_id"
   end
 
   create_table "factions", force: :cascade do |t|
     t.string "name"
-    t.string "description"
+    t.text "description"
     t.datetime "created_at", precision: 6, null: false
     t.datetime "updated_at", precision: 6, null: false
+    t.bigint "game_id"
+    t.index ["game_id"], name: "index_factions_on_game_id"
   end
 
   create_table "feats", force: :cascade do |t|
@@ -621,6 +623,7 @@ ActiveRecord::Schema.define(version: 2026_12_19_230000) do
   add_foreign_key "faction_locations", "locations"
   add_foreign_key "faction_npcs", "factions"
   add_foreign_key "faction_npcs", "npcs"
+  add_foreign_key "factions", "games"
   add_foreign_key "feats", "games"
   add_foreign_key "features", "characters"
   add_foreign_key "game_invites", "games"

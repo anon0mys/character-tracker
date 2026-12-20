@@ -43,6 +43,7 @@ import {
   NpcsSection,
 } from "../Components/Inventory";
 import { QuestsSection } from "../Components/Quests";
+import { FactionsSection } from "../Components/Factions";
 import { PERSON, THING, missingSet } from "../Components/Journal/mentions";
 import { cn } from "../lib/utils";
 import { useUpLink } from "../Components/Shell/breadcrumbs";
@@ -53,6 +54,7 @@ type Section =
   | "quests"
   | "inventory"
   | "npcs"
+  | "factions"
   | "locations";
 const SECTIONS: Section[] = [
   "journal",
@@ -60,6 +62,7 @@ const SECTIONS: Section[] = [
   "quests",
   "inventory",
   "npcs",
+  "factions",
   "locations",
 ];
 const DESKTOP_SECTIONS: Section[] = [
@@ -67,6 +70,7 @@ const DESKTOP_SECTIONS: Section[] = [
   "quests",
   "inventory",
   "npcs",
+  "factions",
   "locations",
 ];
 const SECTION_LABEL: Record<Section, string> = {
@@ -75,6 +79,7 @@ const SECTION_LABEL: Record<Section, string> = {
   quests: "Quests",
   inventory: "Inventory",
   npcs: "NPCs",
+  factions: "Factions",
   locations: "Places",
 };
 
@@ -289,6 +294,7 @@ const Campaign = () => {
     section === "quests" ||
     section === "inventory" ||
     section === "npcs" ||
+    section === "factions" ||
     section === "locations";
   const [editing, setEditing] = useState(false);
   const [showMembers, setShowMembers] = useState(false);
@@ -639,6 +645,7 @@ const Campaign = () => {
       )}
       {section === "quests" && <QuestsSection gameId={game.id!} />}
       {section === "npcs" && <NpcsSection gameId={game.id!} />}
+      {section === "factions" && <FactionsSection gameId={game.id!} />}
       {section === "locations" && <LocationsSection gameId={game.id!} />}
 
       <div

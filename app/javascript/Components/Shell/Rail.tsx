@@ -71,7 +71,7 @@ const Rail = () => {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [auth.user, pathname]);
 
-  // The current campaign's page (journal, party, quests, inventory, NPCs, places)
+  // The current campaign's page (journal, party, quests, inventory, NPCs, factions, places)
   // comes first; the party lives there rather than in its own nav item.
   const navItems = game?.id
     ? [

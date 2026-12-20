@@ -44,7 +44,7 @@ RSpec.describe Location do
 
   context "relationships" do
     it { is_expected.to have_many(:factions).through(:faction_locations) }
-    it { is_expected.to have_many(:faction_locations).dependent(:destroy) }
+    it { is_expected.to have_many(:faction_locations).dependent(:delete_all) }
     it { is_expected.to have_many :npcs }
     it { is_expected.to belong_to(:game).optional }
     it { is_expected.to belong_to(:parent).class_name("Location").optional }
