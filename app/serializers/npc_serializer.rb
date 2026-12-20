@@ -5,4 +5,5 @@ class NpcSerializer < Blueprinter::Base
 
   field(:location_name) { |npc| npc.location&.name }
   field(:holding_count) { |npc| npc.holdings.size }
+  field(:factions) { |npc| npc.factions.sort_by(&:name).map { |faction| { id: faction.id, name: faction.name } } }
 end

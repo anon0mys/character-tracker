@@ -7,7 +7,7 @@ class Location < ApplicationRecord
 
   enum location_type: combine_to_hash(LOCATION_TYPES)
 
-  has_many :faction_locations, dependent: :destroy
+  has_many :faction_locations, dependent: :delete_all
   has_many :factions, through: :faction_locations
   belongs_to :game, optional: true
   belongs_to :parent, class_name: "Location", optional: true

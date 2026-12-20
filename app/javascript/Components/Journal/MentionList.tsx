@@ -15,6 +15,7 @@ const GROUPS: { type: MentionableType; label: string }[] = [
   { type: "Npc", label: "NPCs" },
   { type: "Location", label: "Places" },
   { type: "Quest", label: "Quests" },
+  { type: "Faction", label: "Factions" },
   { type: "Spell", label: "Spells" },
   { type: "Monster", label: "Monsters" },
   { type: "Item", label: "Items" },

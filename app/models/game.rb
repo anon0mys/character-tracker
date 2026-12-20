@@ -11,6 +11,7 @@ class Game < ApplicationRecord
   has_many :journal_entries, dependent: :destroy
   has_many :journal_page_imports, dependent: :destroy
   has_many :holdings, dependent: :destroy
+  has_many :factions, dependent: :destroy
   has_many :npcs, dependent: :destroy
   has_many :locations, dependent: :destroy
   has_many :quests, dependent: :delete_all
