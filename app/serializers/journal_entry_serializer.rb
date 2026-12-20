@@ -6,6 +6,9 @@ class JournalEntrySerializer < Blueprinter::Base
 
   fields :game_id, :number, :played_on, :title, :created_at, :updated_at
 
+  # The characters who were at the session; empty when it wasn't recorded.
+  field(:attendee_ids) { |entry| entry.journal_attendances.map(&:character_id).sort }
+
   # Chips whose person or thing was deleted; the client shows them as plain text.
   field(:missing_mentions) { |entry| JournalMentionSync.missing_targets(entry) }
 
@@ -37,7 +40,8 @@ class JournalEntrySerializer < Blueprinter::Base
     end
     field(:previous) do |entry|
       previous = entry.game.journal_entries.where("number < ?", entry.number).order(number: :desc).first
-      previous && { id: previous.id, number: previous.number, title: previous.title, played_on: previous.played_on }
+      previous && { id: previous.id, number: previous.number, title: previous.title, played_on: previous.played_on,
+                    attendee_ids: previous.journal_attendances.map(&:character_id).sort }
     end
     field(:next) do |entry|
       later = entry.game.journal_entries.where("number > ?", entry.number).order(:number).first

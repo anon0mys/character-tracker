@@ -2,7 +2,8 @@
 # deletes the rest. Bodies join in entry order, each later entry starting with
 # a heading of its title and date, so marks, @/# chips and text all survive.
 # The kept entry takes the first title any of them has and the earliest date,
-# and every entry's photos, in entry order.
+# and every entry's photos, in entry order. Whoever was at any of the sessions
+# was at the merged one.
 #
 # Open editors are told to reload (the kept entry) or leave (the others).
 class JournalEntryMerge
@@ -27,6 +28,7 @@ class JournalEntryMerge
         played_on: entries.map(&:played_on).min)
       keep.replace_document!(body:, state: Journal::Ydoc.states_for([body]).first)
       rest.each { |entry| keep.absorb_photos_from!(entry) }
+      keep.attendee_ids = entries.flat_map(&:attendee_ids).uniq
       rest.each(&:destroy!)
     end
     announce(keep, rest)

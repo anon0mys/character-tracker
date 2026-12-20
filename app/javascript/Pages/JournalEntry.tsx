@@ -13,6 +13,7 @@ import {
   JournalEditor,
   useJournalPresencePing,
   useJournalSync,
+  WhoWasThere,
 } from "../Components/Journal";
 import { hrefFor, missingSet, refKey } from "../Components/Journal/mentions";
 import { toast } from "../Components/ui";
@@ -110,6 +111,7 @@ const JournalEntry = () => {
   );
   const [title, setTitle] = useState("");
   const [mine, setMine] = useState<ICharacterType | null>(null);
+  const [party, setParty] = useState<ICharacterType[]>([]);
   const [links, setLinks] = useState<IMentionRef[]>([]);
   const { synced, status, gone } = useJournalSync(Number(entryId), token);
   const [deleting, setDeleting] = useState(false);
@@ -137,13 +139,14 @@ const JournalEntry = () => {
       .catch((e) => errors.setError(e));
     client
       .get({ path: `/characters?game_id=${gameId}`, token })
-      .then((r) =>
+      .then((r) => {
+        setParty(r.data ?? []);
         setMine(
           (r.data ?? []).find(
             (c: ICharacterType) => c.user_id === auth.user?.id,
           ) ?? null,
-        ),
-      )
+        );
+      })
       .catch(() => setMine(null));
     if (game?.id !== gameId)
       client
@@ -306,6 +309,15 @@ const JournalEntry = () => {
               />
             </div>
           </div>
+          <WhoWasThere
+            party={party}
+            attendeeIds={entry.attendee_ids}
+            previous={entry.previous}
+            onChange={(attendee_ids) => {
+              setEntry({ ...entry, attendee_ids });
+              save({ attendee_ids });
+            }}
+          />
           {synced ? (
             <JournalEditor
               synced={synced}
@@ -372,7 +384,7 @@ const JournalEntry = () => {
   );
 };
 
-type EntryNavTarget = NonNullable<IJournalEntry["previous"]>;
+type EntryNavTarget = NonNullable<IJournalEntry["next"]>;
 
 /** One half of the previous / next pair; disabled at either end of the journal. */
 const EntryNavButton = ({

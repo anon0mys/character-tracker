@@ -7,6 +7,7 @@ import PageImportDialog from "./PageImportDialog";
 import RichPreview from "./RichPreview";
 import SearchSnippet from "./SearchSnippet";
 import ThingsToRemember from "./ThingsToRemember";
+import WhoWasThere from "./WhoWasThere";
 import useJournalSync from "./useJournalSync";
 import {
   useJournalPresence,
@@ -24,6 +25,7 @@ export {
   RichPreview,
   SearchSnippet,
   ThingsToRemember,
+  WhoWasThere,
   useJournalSync,
   useJournalPresence,
   useJournalPresencePing,

@@ -10,7 +10,7 @@
 #
 # It's strongly recommended that you check this file into your version control system.
 
-ActiveRecord::Schema.define(version: 2026_12_20_010000) do
+ActiveRecord::Schema.define(version: 2026_12_20_013000) do
 
   # These are extensions that must be enabled in order to support this database
   enable_extension "plpgsql"
@@ -299,6 +299,16 @@ ActiveRecord::Schema.define(version: 2026_12_20_010000) do
     t.index ["game_id"], name: "index_items_on_game_id"
     t.index ["homebrew"], name: "index_items_on_homebrew"
     t.index ["name"], name: "index_items_on_name"
+  end
+
+  create_table "journal_attendances", force: :cascade do |t|
+    t.bigint "journal_entry_id", null: false
+    t.bigint "character_id", null: false
+    t.datetime "created_at", precision: 6, null: false
+    t.datetime "updated_at", precision: 6, null: false
+    t.index ["character_id"], name: "index_journal_attendances_on_character_id"
+    t.index ["journal_entry_id", "character_id"], name: "index_journal_attendances_on_journal_entry_id_and_character_id", unique: true
+    t.index ["journal_entry_id"], name: "index_journal_attendances_on_journal_entry_id"
   end
 
   create_table "journal_entries", force: :cascade do |t|
@@ -631,6 +641,8 @@ ActiveRecord::Schema.define(version: 2026_12_20_010000) do
   add_foreign_key "holdings", "games"
   add_foreign_key "holdings", "items"
   add_foreign_key "items", "games"
+  add_foreign_key "journal_attendances", "characters", on_delete: :cascade
+  add_foreign_key "journal_attendances", "journal_entries", on_delete: :cascade
   add_foreign_key "journal_entries", "games"
   add_foreign_key "journal_entry_photos", "journal_entries", on_delete: :cascade
   add_foreign_key "journal_entry_updates", "journal_entries", on_delete: :cascade
