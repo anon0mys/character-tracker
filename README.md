@@ -9,7 +9,6 @@ A comprehensive D&D 5e campaign tracking utility built with Ruby on Rails and Re
 - **Item Inventory**: Track character equipment and items
 - **Campaign Organization**: Manage games, NPCs, factions, and locations
 - **Archetype Rules**: Built-in implementation of all D&D 5e class rules and leveling
-- **GraphQL API**: Flexible API layer for data queries
 - **RESTful API**: Traditional REST endpoints for standard operations
 
 ## Tech Stack
@@ -132,7 +131,6 @@ For a containerized development environment:
    
    - Main application: `http://localhost:3000`
    - Admin panel: `http://localhost:3000/admin`
-   - GraphQL playground: `http://localhost:3000/graphiql` (if enabled in development)
 
 ### Docker Development
 
@@ -300,8 +298,7 @@ character-tracker/
 │   ├── models/            # ActiveRecord models
 │   ├── services/          # Service objects (business logic)
 │   ├── serializers/       # JSON serializers
-│   ├── javascript/        # React/TypeScript frontend
-│   └── graphql/           # GraphQL schema and resolvers
+│   └── javascript/        # React/TypeScript frontend
 ├── spec/                  # RSpec tests
 ├── config/                # Rails configuration
 ├── db/                    # Database migrations and seeds
