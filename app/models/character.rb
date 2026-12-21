@@ -1,6 +1,7 @@
 class Character < ApplicationRecord
   extend Combinable
   include ClassNameChoice
+  include TracksCharacterHistory
 
   ALIGNMENTS = %w[LG NG CG LN TN CN LE NE CE UN].freeze
 
@@ -41,6 +42,7 @@ class Character < ApplicationRecord
   has_many :journal_mentions, as: :mentionable, dependent: :destroy
   has_many :journal_attendances, dependent: :delete_all
   has_one :recap, as: :subject, dependent: :delete
+  has_many :character_changes, dependent: :delete_all
 
   validate :current_spell_list_belongs_to_character, if: -> { current_spell_list_id.present? }
 
@@ -69,6 +71,8 @@ class Character < ApplicationRecord
     assign_attributes(race_id: Race.visible_to(game_id).id_for(race),
       background_id: Background.visible_to(game_id).id_for(background))
   end
+
+  def history_character_ids(_action) = [id]
 
   def add_proficiency(ability)
     self[:proficiencies] << ability

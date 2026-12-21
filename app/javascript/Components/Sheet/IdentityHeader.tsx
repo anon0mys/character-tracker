@@ -90,6 +90,19 @@ const IdentityHeader = ({ character, onRested }: IdentityHeaderProps) => {
           >
             Notes
           </NavLink>
+          <NavLink
+            to={`/characters/${id}/history`}
+            className={({ isActive }) =>
+              cn(
+                segment,
+                isActive
+                  ? "bg-card font-semibold text-foreground"
+                  : "text-foreground-2",
+              )
+            }
+          >
+            History
+          </NavLink>
         </div>
 
         {id && (

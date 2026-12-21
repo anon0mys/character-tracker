@@ -30,6 +30,9 @@ Rails.application.routes.draw do
         end
         resources :level_ups, only: [:update]
         post :rest, to: "characters#rest"
+        resources :character_changes, only: [:index], path: "history" do
+          post :undo, on: :member
+        end
       end
       resources :spells, only: [:index]
       resources :archetypes, only: %i[index show]

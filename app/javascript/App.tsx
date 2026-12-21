@@ -9,6 +9,7 @@ import {
   CharacterDisplay,
   CharacterForm,
   CharacterNotes,
+  CharacterHistory,
   CharacterPrint,
   Compendium,
   Features,
@@ -79,6 +80,10 @@ const App = () => {
                       <Route
                         path="characters/:id/notes"
                         element={<CharacterNotes />}
+                      />
+                      <Route
+                        path="characters/:id/history"
+                        element={<CharacterHistory />}
                       />
                       <Route
                         path="characters/:id/print"

@@ -3,6 +3,7 @@ import Characters from "./Characters";
 import CharacterDisplay from "./CharacterDisplay";
 import CharacterForm from "./CharacterForm";
 import CharacterNotes from "./CharacterNotes";
+import CharacterHistory from "./CharacterHistory";
 import CharacterPrint from "./CharacterPrint";
 import Compendium from "./Compendium";
 import Dashboard from "./Dashboard";
@@ -23,6 +24,7 @@ export {
   CharacterDisplay,
   CharacterForm,
   CharacterNotes,
+  CharacterHistory,
   CharacterPrint,
   Compendium,
   Dashboard,

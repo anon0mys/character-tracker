@@ -842,6 +842,35 @@ interface ILevelUp {
   slots_after: number[];
 }
 
+type CharacterChangeKind =
+  | "edit"
+  | "hp"
+  | "item"
+  | "resource"
+  | "feat"
+  | "rest"
+  | "level_up"
+  | "level_up_choice"
+  | "undo";
+
+/** One entry in a character's sheet history, newest first. */
+interface ICharacterChange {
+  id: number;
+  kind: CharacterChangeKind;
+  /** Plain-English lines; the first is the headline. */
+  summary: string[];
+  created_at: string;
+  updated_at: string;
+  undone_at: string | null;
+  undone_by: string | null;
+  /** Who made the change; by_owner is true when it was the character's player. */
+  by: string | null;
+  by_owner: boolean;
+  rest: "short" | "long" | null;
+  /** null when the viewer can undo it now; otherwise why not. */
+  undo_blocker: string | null;
+}
+
 /** A character in the DM's level-up dialog: what the next level needs. */
 interface ILevelUpCandidate {
   id: number;
@@ -1021,6 +1050,8 @@ export type {
   GameRole,
   IGameMember,
   ILevelUp,
+  ICharacterChange,
+  CharacterChangeKind,
   ILevelUpCandidate,
   IGameInvite,
   IInvitePreview,

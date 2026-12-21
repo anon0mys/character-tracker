@@ -8,13 +8,32 @@ class CharacterRest
   # Spend hit dice (the player gives the total they rolled), refill
   # short-rest resources and pact slots.
   def short!(hit_dice: 0, roll: 0)
-    changes = {}
-    summary = [spend_hit_dice(hit_dice.to_i.clamp(0, c.hit_dice_left), roll.to_i, changes), refill_pact(changes)]
-    c.update!(changes) if changes.any?
-    summary.compact + reset_trackers!(%w[short_rest])
+    logged("short") do
+      changes = {}
+      summary = [spend_hit_dice(hit_dice.to_i.clamp(0, c.hit_dice_left), roll.to_i, changes), refill_pact(changes)]
+      c.update!(changes) if changes.any?
+      summary.compact + reset_trackers!(%w[short_rest])
+    end
   end
 
   def long!
+    logged("long") { long_rest! }
+  end
+
+  private
+
+  # Each rest is one entry in the sheet history, its summary the same lines
+  # the rest dialog shows. A party rest logs one per character.
+  def logged(type)
+    CharacterHistory.batch do
+      lines = yield
+      CharacterHistory.label(c, kind: "rest", rest: type,
+        summary: ["#{type.capitalize} rest", *lines.presence || ["Nothing to recover"]])
+      lines
+    end
+  end
+
+  def long_rest!
     recovered = [c.hit_dice_left + [c.level / 2, 1].max, c.level].min
     summary = long_summary(recovered)
     c.update!(
@@ -29,8 +48,6 @@ class CharacterRest
     )
     summary + reset_trackers!(%w[short_rest long_rest dawn])
   end
-
-  private
 
   def c = @character
 
@@ -79,7 +96,7 @@ class CharacterRest
     names = used.order(:sort_order, :id).pluck(:name)
     return [] if names.empty?
 
-    used.update_all(current_uses: 0) # rubocop:disable Rails/SkipsModelValidations
+    used.each { |tracker| tracker.update!(current_uses: 0) } # one by one, so the history sees each
     ["Refilled #{names.to_sentence}"]
   end
 end
