@@ -24,6 +24,12 @@ interface AuthContextType {
     callback: VoidFunction,
   ) => void;
   signout: (callback: VoidFunction) => void;
+  requestPasswordReset: (email: string) => Promise<void>;
+  resetPassword: (
+    token: string,
+    password: string,
+    passwordConfirmation: string,
+  ) => Promise<void>;
   setCurrentCharacter: (characterId: number | null) => Promise<void>;
 }
 
@@ -162,6 +168,38 @@ const AuthProvider = ({ children }: { children: React.ReactNode }) => {
       });
   };
 
+  // The server answers the same whether or not the email has an account.
+  const requestPasswordReset = async (email: string) => {
+    await client.post({
+      path: "/users/password",
+      payload: { user: { email } },
+      showSuccessToast: false,
+    });
+  };
+
+  // A good token sets the new password and signs the user in. A bad one
+  // rejects with the server's messages (the client also toasts them).
+  const resetPassword = async (
+    token: string,
+    password: string,
+    passwordConfirmation: string,
+  ) => {
+    const data = await client.patch({
+      path: "/users/password",
+      payload: {
+        user: {
+          reset_password_token: token,
+          password,
+          password_confirmation: passwordConfirmation,
+        },
+      },
+      showSuccessToast: false,
+    });
+    const merged = mergeUser(null, data.user, data.token);
+    storage.saveUser(merged);
+    setUser(merged);
+  };
+
   // Tokens are stateless JWTs, so signing out is forgetting ours. Tell the
   // server too, but sign out locally even when that fails (say, the token had
   // already expired).
@@ -203,6 +241,8 @@ const AuthProvider = ({ children }: { children: React.ReactNode }) => {
     signin,
     signup,
     signout,
+    requestPasswordReset,
+    resetPassword,
     setCurrentCharacter,
   };
 

@@ -12,6 +12,7 @@ import {
   CharacterPrint,
   Compendium,
   Features,
+  ForgotPassword,
   Dashboard,
   Home,
   Join,
@@ -20,6 +21,7 @@ import {
   MobileAttacks,
   MobileGear,
   MobileSpells,
+  ResetPassword,
   Settings,
   SignUp,
 } from "./Pages";
@@ -41,6 +43,8 @@ const App = () => {
                   <Route path="/" element={<Home />} />
                   <Route path="/login" element={<Login />} />
                   <Route path="/sign-up" element={<SignUp />} />
+                  <Route path="/forgot-password" element={<ForgotPassword />} />
+                  <Route path="/reset-password" element={<ResetPassword />} />
                   <Route element={<PrivateRoute />}>
                     <Route path="/dashboard" element={<Dashboard />} />
                     <Route path="/join/:token" element={<Join />} />

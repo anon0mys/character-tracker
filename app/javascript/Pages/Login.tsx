@@ -45,9 +45,18 @@ const Login = () => {
               />
             </div>
             <div className="space-y-2">
-              <Label htmlFor="password" className="text-sm sm:text-base">
-                Password
-              </Label>
+              <div className="flex items-baseline justify-between gap-2">
+                <Label htmlFor="password" className="text-sm sm:text-base">
+                  Password
+                </Label>
+                <Link
+                  to="/forgot-password"
+                  state={{ ...location.state, email }}
+                  className="text-xs sm:text-sm text-primary hover:text-primary/80 hover:underline"
+                >
+                  Forgot password?
+                </Link>
+              </div>
               <Input
                 id="password"
                 type="password"

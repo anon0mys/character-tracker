@@ -24,7 +24,11 @@ Devise.setup do |config|
   # Configure the e-mail address which will be shown in Devise::Mailer,
   # note that it will be overwritten if you use your own mailer class
   # with default "from" parameter.
-  config.mailer_sender = 'please-change-me-at-config-initializers-devise@example.com'
+  # Production must set MAILER_FROM_EMAIL to an address on a domain verified
+  # in Resend; without it reset emails fail (logged, see PasswordsController).
+  config.mailer_sender = ENV.fetch("MAILER_FROM_EMAIL") do
+    "Character Tracker <noreply@localhost>" unless Rails.env.production?
+  end
 
   # Configure the class responsible to send e-mails.
   # config.mailer = 'Devise::Mailer'
