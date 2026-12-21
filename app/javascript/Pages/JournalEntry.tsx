@@ -12,11 +12,13 @@ import {
   EntryPhotos,
   JournalEditor,
   RecapCard,
+  StoryPlacement,
   useJournalPresencePing,
   useJournalSync,
   WhoWasThere,
 } from "../Components/Journal";
 import { hrefFor, missingSet, refKey } from "../Components/Journal/mentions";
+import { useStoryArcs } from "../Components/Journal/arcs";
 import { toast } from "../Components/ui";
 import { cn } from "../lib/utils";
 import { useBreadcrumbLabel, useUpLink } from "../Components/Shell/breadcrumbs";
@@ -116,6 +118,7 @@ const JournalEntry = () => {
   const [party, setParty] = useState<ICharacterType[]>([]);
   const [links, setLinks] = useState<IMentionRef[]>([]);
   const { synced, status, gone } = useJournalSync(Number(entryId), token);
+  const { arcs, setArcs } = useStoryArcs(gameId, token);
   const [deleting, setDeleting] = useState(false);
   // Phones open an entry to read it, so tapping and highlighting don't bring
   // up the keyboard; Edit switches to writing. Desktop is always editable.
@@ -199,6 +202,7 @@ const JournalEntry = () => {
   };
 
   const missing = missingSet(entry?.missing_mentions);
+  const arc = arcs.find((a) => a.id === entry.story_arc_id);
   const isPerson = (l: IMentionRef) =>
     l.type === "Character" || l.type === "Npc";
   const people = links.filter(isPerson);
@@ -321,6 +325,24 @@ const JournalEntry = () => {
               />
             </div>
           </div>
+          <StoryPlacement
+            gameId={gameId}
+            entry={entry}
+            arcs={arcs}
+            onArcCreated={(arc) => setArcs([...arcs, arc])}
+            onChange={(attrs) => {
+              setEntry({ ...entry, ...attrs });
+              save(attrs);
+            }}
+          />
+          {arc && (
+            <Link
+              to={`/campaigns/${gameId}?view=arcs&arc=${arc.id}`}
+              className="-mt-2 self-start text-[13px] font-medium text-primary underline-offset-2 hover:underline"
+            >
+              Read {arc.name} from the start
+            </Link>
+          )}
           <WhoWasThere
             party={party}
             attendeeIds={entry.attendee_ids}

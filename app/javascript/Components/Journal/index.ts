@@ -1,3 +1,5 @@
+import ArcsDialog from "./ArcsDialog";
+import StoryPlacement from "./StoryPlacement";
 import { DeleteEntriesDialog, MergeEntriesDialog } from "./EntryActionDialogs";
 import EntryPhotos from "./EntryPhotos";
 import FindMentionsDialog from "./FindMentionsDialog";
@@ -16,6 +18,8 @@ import {
 } from "./useJournalPresence";
 
 export {
+  ArcsDialog,
+  StoryPlacement,
   DeleteEntriesDialog,
   MergeEntriesDialog,
   EntryPhotos,

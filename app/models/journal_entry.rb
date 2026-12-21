@@ -3,6 +3,8 @@
 # snapshot, and `journal_entry_updates` hold every update since it.
 class JournalEntry < ApplicationRecord
   belongs_to :game
+  # The chapter of the campaign it belongs to, if any.
+  belongs_to :story_arc, optional: true
   has_many :journal_entry_updates, dependent: :delete_all
   has_many :journal_mentions, dependent: :delete_all
   has_one :recap, as: :subject, dependent: :delete
@@ -18,6 +20,9 @@ class JournalEntry < ApplicationRecord
 
   validates :number, presence: true, uniqueness: { scope: :game_id }
   validates :played_on, presence: true
+  # The day in the story, counted from the campaign's start; orders story view.
+  validates :story_day, numericality: { only_integer: true, greater_than_or_equal_to: 0 }, allow_nil: true
+  validate :story_arc_in_game
 
   # Appends one Yjs update under a row lock so seq stays gapless per entry.
   def append_update!(payload)
@@ -75,12 +80,21 @@ class JournalEntry < ApplicationRecord
     super(wanted)
   end
 
+  # A blank date clears it.
+  def in_game_date=(value)
+    super(value.to_s.strip.presence)
+  end
+
   # Updates a joining client still needs on top of the snapshot.
   def pending_updates
     journal_entry_updates.where("seq > ?", compacted_through).order(:seq)
   end
 
   private
+
+  def story_arc_in_game
+    errors.add(:story_arc, "must be one of this campaign's arcs") if story_arc && story_arc.game_id != game_id
+  end
 
   def assign_number
     self.number ||= (game.journal_entries.maximum(:number) || 0) + 1 if game

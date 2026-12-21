@@ -10,7 +10,7 @@
 #
 # It's strongly recommended that you check this file into your version control system.
 
-ActiveRecord::Schema.define(version: 2026_12_20_020000) do
+ActiveRecord::Schema.define(version: 2026_12_20_053000) do
 
   # These are extensions that must be enabled in order to support this database
   enable_extension "plpgsql"
@@ -323,9 +323,13 @@ ActiveRecord::Schema.define(version: 2026_12_20_020000) do
     t.datetime "created_at", precision: 6, null: false
     t.datetime "updated_at", precision: 6, null: false
     t.text "search_text", default: "", null: false
+    t.bigint "story_arc_id"
+    t.string "in_game_date"
+    t.integer "story_day"
     t.index "((setweight(to_tsvector('english'::regconfig, COALESCE((title)::text, ''::text)), 'A'::\"char\") || setweight(to_tsvector('english'::regconfig, search_text), 'B'::\"char\")))", name: "index_journal_entries_on_search", using: :gin
     t.index ["game_id", "number"], name: "index_journal_entries_on_game_id_and_number", unique: true
     t.index ["game_id"], name: "index_journal_entries_on_game_id"
+    t.index ["story_arc_id"], name: "index_journal_entries_on_story_arc_id"
   end
 
   create_table "journal_entry_photos", force: :cascade do |t|
@@ -593,6 +597,17 @@ ActiveRecord::Schema.define(version: 2026_12_20_020000) do
     t.index ["name"], name: "index_spells_on_name"
   end
 
+  create_table "story_arcs", force: :cascade do |t|
+    t.bigint "game_id", null: false
+    t.string "name", null: false
+    t.text "description"
+    t.integer "position", default: 0, null: false
+    t.datetime "created_at", precision: 6, null: false
+    t.datetime "updated_at", precision: 6, null: false
+    t.index ["game_id", "position"], name: "index_story_arcs_on_game_id_and_position"
+    t.index ["game_id"], name: "index_story_arcs_on_game_id"
+  end
+
   create_table "subclasses", force: :cascade do |t|
     t.bigint "archetype_id", null: false
     t.string "name", null: false
@@ -662,6 +677,7 @@ ActiveRecord::Schema.define(version: 2026_12_20_020000) do
   add_foreign_key "journal_attendances", "characters", on_delete: :cascade
   add_foreign_key "journal_attendances", "journal_entries", on_delete: :cascade
   add_foreign_key "journal_entries", "games"
+  add_foreign_key "journal_entries", "story_arcs", on_delete: :nullify
   add_foreign_key "journal_entry_photos", "journal_entries", on_delete: :cascade
   add_foreign_key "journal_entry_updates", "journal_entries", on_delete: :cascade
   add_foreign_key "journal_mentions", "journal_entries", on_delete: :cascade
@@ -685,6 +701,7 @@ ActiveRecord::Schema.define(version: 2026_12_20_020000) do
   add_foreign_key "recaps", "games"
   add_foreign_key "rules", "games"
   add_foreign_key "spells", "games"
+  add_foreign_key "story_arcs", "games", on_delete: :cascade
   add_foreign_key "subclasses", "archetypes"
   add_foreign_key "subclasses", "games"
   add_foreign_key "users", "characters", column: "current_character_id", on_delete: :nullify

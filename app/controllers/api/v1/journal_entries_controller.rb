@@ -57,7 +57,8 @@ module Api
       end
 
       def entry_params
-        attrs = params.fetch(:journal_entry, {}).permit(:title, :played_on, :number, attendee_ids: [])
+        attrs = params.fetch(:journal_entry, {})
+                      .permit(:title, :played_on, :number, :story_arc_id, :in_game_date, :story_day, attendee_ids: [])
         # An empty list arrives as nil or not at all; it means "clear who was there".
         attrs[:attendee_ids] = [] if params[:journal_entry]&.key?(:attendee_ids) && attrs[:attendee_ids].nil?
         attrs
