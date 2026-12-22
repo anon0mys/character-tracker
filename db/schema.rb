@@ -10,7 +10,7 @@
 #
 # It's strongly recommended that you check this file into your version control system.
 
-ActiveRecord::Schema.define(version: 2026_12_20_053000) do
+ActiveRecord::Schema.define(version: 2026_12_21_050000) do
 
   # These are extensions that must be enabled in order to support this database
   enable_extension "plpgsql"
@@ -96,6 +96,23 @@ ActiveRecord::Schema.define(version: 2026_12_20_053000) do
     t.index "lower((name)::text), COALESCE(game_id, (0)::bigint)", name: "index_backgrounds_on_lower_name_and_game", unique: true
     t.index ["game_id"], name: "index_backgrounds_on_game_id"
     t.index ["name"], name: "index_backgrounds_on_name"
+  end
+
+  create_table "character_changes", force: :cascade do |t|
+    t.bigint "character_id", null: false
+    t.bigint "user_id"
+    t.string "kind", default: "edit", null: false
+    t.string "summary", default: [], null: false, array: true
+    t.jsonb "ops", default: [], null: false
+    t.jsonb "meta", default: {}, null: false
+    t.datetime "undone_at"
+    t.bigint "undone_by_id"
+    t.datetime "created_at", precision: 6, null: false
+    t.datetime "updated_at", precision: 6, null: false
+    t.index ["character_id", "id"], name: "index_character_changes_on_character_id_and_id"
+    t.index ["character_id"], name: "index_character_changes_on_character_id"
+    t.index ["undone_by_id"], name: "index_character_changes_on_undone_by_id"
+    t.index ["user_id"], name: "index_character_changes_on_user_id"
   end
 
   create_table "character_feats", force: :cascade do |t|
@@ -655,6 +672,9 @@ ActiveRecord::Schema.define(version: 2026_12_20_053000) do
   add_foreign_key "archetypes", "games"
   add_foreign_key "attacks", "characters"
   add_foreign_key "backgrounds", "games"
+  add_foreign_key "character_changes", "characters", on_delete: :cascade
+  add_foreign_key "character_changes", "users", column: "undone_by_id", on_delete: :nullify
+  add_foreign_key "character_changes", "users", on_delete: :nullify
   add_foreign_key "character_feats", "characters"
   add_foreign_key "character_feats", "feats"
   add_foreign_key "character_trackers", "characters"

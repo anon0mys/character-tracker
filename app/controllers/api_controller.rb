@@ -6,6 +6,10 @@ class ApiController < ApplicationController
 
   respond_to :json
   skip_before_action :verify_authenticity_token
+  # Each request is one batch of sheet history (see CharacterHistory).
+  around_action do |controller, action|
+    CharacterHistory.batch(by: -> { controller.send(:current_user) }) { action.call }
+  end
   after_action { pagy_headers_merge(@pagy) if @pagy }
 
   # Handle common exceptions and return JSON responses.

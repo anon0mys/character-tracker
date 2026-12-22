@@ -4,6 +4,8 @@ class Character
 
     RESET_ON = %w[short_rest long_rest dawn manual never].freeze
 
+    include TracksCharacterHistory
+
     belongs_to :character
 
     validates :name, presence: true
@@ -11,6 +13,8 @@ class Character
     validates :current_uses, numericality: { only_integer: true, greater_than_or_equal_to: 0 }
     validates :reset_on, inclusion: { in: RESET_ON }
     validate :current_uses_within_max
+
+    def history_names = { "name" => name }
 
     private
 

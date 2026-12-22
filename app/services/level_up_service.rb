@@ -18,11 +18,14 @@ class LevelUpService
 
     roll = parse_roll(hp_roll)
     gained, delta = hit_points(roll)
-    LevelUp.transaction do
-      level_up = build_record(roll, gained, delta, subclass.presence)
-      c.update!(level_attributes(gained, delta, level_up.subclass))
-      level_up.save!
-      level_up
+    CharacterHistory.batch(by:) do
+      LevelUp.transaction do
+        level_up = build_record(roll, gained, delta, subclass.presence)
+        c.update!(level_attributes(gained, delta, level_up.subclass))
+        level_up.save!
+        CharacterHistory.label(c, kind: "level_up", level_up_id: level_up.id, summary: grant_summary(level_up))
+        level_up
+      end
     end
   end
 
@@ -30,10 +33,13 @@ class LevelUpService
   def undo!(level_up)
     raise Error, "Only #{c.name}'s latest level-up can be undone" unless level_up.latest_for_character?
 
-    LevelUp.transaction do
-      LevelUpChoice.new(level_up).revert!
-      c.update!(undo_attributes(level_up))
-      level_up.destroy!
+    CharacterHistory.batch(by:) do
+      LevelUp.transaction do
+        LevelUpChoice.new(level_up).revert!
+        c.update!(undo_attributes(level_up))
+        level_up.destroy!
+        log_undo(level_up)
+      end
     end
   end
 
@@ -71,6 +77,23 @@ class LevelUpService
       previous_subclass: c.subclass, subclass: subclass && subclass != c.subclass ? subclass : nil,
       ability_choice: LevelUp.asi_level?(c.archetype, to_level)
     )
+  end
+
+  def grant_summary(level_up)
+    [
+      "Level #{level_up.from_level} → #{level_up.to_level}",
+      "+#{level_up.hp_gained} max HP#{" (rolled #{level_up.hp_roll})" if level_up.hp_roll}",
+      ("Subclass: #{level_up.subclass}" if level_up.subclass),
+    ].compact
+  end
+
+  # The level-up's own history entry shows as undone; the undo is logged and
+  # can't itself be undone (grant the level again instead).
+  def log_undo(level_up)
+    entry = c.character_changes.where(kind: "level_up").find_by("meta->>'level_up_id' = ?", level_up.id.to_s)
+    entry&.update!(undone_at: Time.current, undone_by: by)
+    CharacterHistory.label(c, kind: "undo", final: true, reverts_id: entry&.id,
+      summary: ["Took back level #{level_up.to_level}"])
   end
 
   def undo_attributes(level_up)

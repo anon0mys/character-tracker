@@ -17,6 +17,7 @@ class LevelUpChoice
     LevelUp.transaction do
       character.update!(increases.to_h { |ability, v| [ability, character[ability].to_i + v] })
       record!("abilities" => increases)
+      log(increases.map { |ability, v| "#{ability.capitalize} +#{v}" })
     end
   end
 
@@ -26,6 +27,7 @@ class LevelUpChoice
     LevelUp.transaction do
       character_feat = character.character_feats.create!(feat:)
       record!("feat_id" => feat.id, "feat" => feat.name, "character_feat_id" => character_feat.id)
+      log(["Took the #{feat.name} feat"])
     end
   end
 
@@ -60,6 +62,12 @@ class LevelUpChoice
   def clean(increases)
     increases.to_h.transform_keys(&:to_s).slice(*ABILITIES)
              .transform_values(&:to_i).select { |_, v| v.positive? }
+  end
+
+  # Taken back with the level-up itself, so not undoable from the history.
+  def log(lines)
+    CharacterHistory.label(character, kind: "level_up_choice", level_up_id: level_up.id,
+      summary: ["Level #{level_up.to_level} choice", *lines])
   end
 
   def record!(choice)
